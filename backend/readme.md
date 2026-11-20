@@ -5,16 +5,22 @@
 Instala las dependencias desde la raíz del proyecto:
 
 ```powershell
-python -m pip install -r backend\requirements.txt
+python -m pip install -r backend/requirements.txt
 ```
 
-Desde la raíz, ejecuta:
+Desde la raíz, puedes iniciar el servidor con:
 
 ```powershell
 python -m backend.main
 ```
 
-El backend crea el esquema SQLite a partir de los modelos SQLAlchemy y carga
-los datos de prueba de `backend/data/data.sql`. La base queda en
-`backend/data/biblioteca.db`. Los datos usan `INSERT OR IGNORE`, por lo que
-volver a ejecutar el comando no duplica los registros de prueba.
+También puedes usar Uvicorn directamente:
+
+```powershell
+python -m uvicorn backend.main:app --reload
+```
+
+Al arrancar, el backend crea el esquema SQLite desde los modelos y carga los
+datos de prueba de `backend/data/data.sql`. La base queda en
+`backend/data/biblioteca.db`. El endpoint `GET /remitos/` lista los remitos.
+Los datos usan `INSERT OR IGNORE`, por lo que no se duplican al reiniciar.
