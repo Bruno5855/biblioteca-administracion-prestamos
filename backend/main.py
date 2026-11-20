@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from sqlalchemy.orm import sessionmaker
 
 from .controllers.remito_controller import router as remito_router
+from .controllers.sede_controller import router as sede_router
 from .database import inicializar_base_de_datos
 
 
@@ -25,7 +26,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Gestión de biblioteca", lifespan=lifespan)
 app.include_router(remito_router)
+app.include_router(sede_router)
 
 
 if __name__ == "__main__":
     uvicorn.run("backend.main:app", host="127.0.0.1", port=8000)
+
