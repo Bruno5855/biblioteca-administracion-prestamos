@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from ..database import obtener_session
@@ -24,91 +24,65 @@ def _get_service(session: Session) -> EjemplarService:
     )
 
 
-def _http_exception(error: ValueError) -> HTTPException:
-    message = str(error)
-    if message.startswith("No existe"):
-        error_status = status.HTTP_404_NOT_FOUND
-    elif message.startswith("Ya existe"):
-        error_status = status.HTTP_409_CONFLICT
-    else:
-        error_status = status.HTTP_400_BAD_REQUEST
-    return HTTPException(status_code=error_status, detail=message)
-
-
 @router.get("/", response_model=list[EjemplarResponseDTO])
-def find_all(
+def get_all(
     session: Session = Depends(obtener_session),
 ) -> list[EjemplarResponseDTO]:
     return [
-        EjemplarResponseDTO.model_validate(ejemplar)
-        for ejemplar in _get_service(session).find_all()
+        EjemplarResponseDTO.model_validate(item)
+        for item in _get_service(session).get_all()
     ]
 
 
 @router.get("/libro/{libro_id}", response_model=list[EjemplarResponseDTO])
-def find_by_libro(
+def get_by_book(
     libro_id: int,
     session: Session = Depends(obtener_session),
 ) -> list[EjemplarResponseDTO]:
-    try:
-        ejemplares = _get_service(session).find_by_libro(libro_id)
-    except ValueError as error:
-        raise _http_exception(error) from error
-    return [EjemplarResponseDTO.model_validate(item) for item in ejemplares]
+    items = _get_service(session).find_by_book(libro_id)
+    return [EjemplarResponseDTO.model_validate(item) for item in items]
 
 
 @router.get(
     "/sede-propietaria/{sede_id}",
     response_model=list[EjemplarResponseDTO],
 )
-def find_by_sede_propietaria(
+def get_by_owner_site(
     sede_id: int,
     session: Session = Depends(obtener_session),
 ) -> list[EjemplarResponseDTO]:
-    try:
-        ejemplares = _get_service(session).find_by_sede_propietaria(sede_id)
-    except ValueError as error:
-        raise _http_exception(error) from error
-    return [EjemplarResponseDTO.model_validate(item) for item in ejemplares]
+    items = _get_service(session).find_by_owner_site(sede_id)
+    return [EjemplarResponseDTO.model_validate(item) for item in items]
 
 
 @router.get("/sede-actual/{sede_id}", response_model=list[EjemplarResponseDTO])
-def find_by_sede_actual(
+def get_by_current_site(
     sede_id: int,
     session: Session = Depends(obtener_session),
 ) -> list[EjemplarResponseDTO]:
-    try:
-        ejemplares = _get_service(session).find_by_sede_actual(sede_id)
-    except ValueError as error:
-        raise _http_exception(error) from error
-    return [EjemplarResponseDTO.model_validate(item) for item in ejemplares]
+    items = _get_service(session).find_by_current_site(sede_id)
+    return [EjemplarResponseDTO.model_validate(item) for item in items]
 
 
 @router.get(
     "/sede-propietaria/{sede_id}/libros",
     response_model=list[LibroResponseDTO],
 )
-def find_libros_by_sede_propietaria(
+def get_books_by_owner_site(
     sede_id: int,
     session: Session = Depends(obtener_session),
 ) -> list[LibroResponseDTO]:
-    try:
-        libros = _get_service(session).find_libros_by_sede_propietaria(sede_id)
-    except ValueError as error:
-        raise _http_exception(error) from error
+    libros = _get_service(session).find_books_by_owner_site(sede_id)
     return [LibroResponseDTO.model_validate(libro) for libro in libros]
 
 
 @router.get("/condicion/{condicion}", response_model=list[EjemplarResponseDTO])
-def find_by_condicion(
+def get_by_condition(
     condicion: str,
     session: Session = Depends(obtener_session),
 ) -> list[EjemplarResponseDTO]:
-    try:
-        ejemplares = _get_service(session).find_by_condicion(condicion)
-    except ValueError as error:
-        raise _http_exception(error) from error
-    return [EjemplarResponseDTO.model_validate(item) for item in ejemplares]
+    items = _get_service(session).find_by_condition(condicion)
+    return [EjemplarResponseDTO.model_validate(item) for item in items]
 
 
 @router.post(
@@ -120,16 +94,7 @@ def create(
     datos: EjemplarCreateDTO,
     session: Session = Depends(obtener_session),
 ) -> EjemplarResponseDTO:
-    try:
-        ejemplar = _get_service(session).create_ejemplar(
-            codigo=datos.codigo,
-            condicion=datos.condicion,
-            libro_id=datos.libro_id,
-            sede_propietaria_id=datos.sede_propietaria_id,
-            sede_actual_id=datos.sede_actual_id,
-        )
-    except ValueError as error:
-        raise _http_exception(error) from error
+    ejemplar = _get_service(session).create(datos)
     return EjemplarResponseDTO.model_validate(ejemplar)
 
 
@@ -139,13 +104,7 @@ def update(
     datos: EjemplarUpdateDTO,
     session: Session = Depends(obtener_session),
 ) -> EjemplarResponseDTO:
-    try:
-        ejemplar = _get_service(session).update_ejemplar(
-            ejemplar_id,
-            datos.model_dump(exclude_unset=True),
-        )
-    except ValueError as error:
-        raise _http_exception(error) from error
+    ejemplar = _get_service(session).update(ejemplar_id, datos)
     return EjemplarResponseDTO.model_validate(ejemplar)
 
 
@@ -154,55 +113,40 @@ def delete(
     ejemplar_id: int,
     session: Session = Depends(obtener_session),
 ) -> None:
-    try:
-        _get_service(session).delete_ejemplar(ejemplar_id)
-    except ValueError as error:
-        raise _http_exception(error) from error
+    _get_service(session).delete(ejemplar_id)
 
 
 @router.post("/{ejemplar_id}/reservar", response_model=EjemplarResponseDTO)
-def reservar(
+def reserve(
     ejemplar_id: int,
     session: Session = Depends(obtener_session),
 ) -> EjemplarResponseDTO:
-    try:
-        ejemplar = _get_service(session).reservar(ejemplar_id)
-    except ValueError as error:
-        raise _http_exception(error) from error
+    ejemplar = _get_service(session).reserve(ejemplar_id)
     return EjemplarResponseDTO.model_validate(ejemplar)
 
 
 @router.post("/{ejemplar_id}/liberar", response_model=EjemplarResponseDTO)
-def liberar(
+def release(
     ejemplar_id: int,
     session: Session = Depends(obtener_session),
 ) -> EjemplarResponseDTO:
-    try:
-        ejemplar = _get_service(session).liberar(ejemplar_id)
-    except ValueError as error:
-        raise _http_exception(error) from error
+    ejemplar = _get_service(session).release(ejemplar_id)
     return EjemplarResponseDTO.model_validate(ejemplar)
 
 
 @router.post("/{ejemplar_id}/activar", response_model=EjemplarResponseDTO)
-def activar(
+def activate(
     ejemplar_id: int,
     session: Session = Depends(obtener_session),
 ) -> EjemplarResponseDTO:
-    try:
-        ejemplar = _get_service(session).activar(ejemplar_id)
-    except ValueError as error:
-        raise _http_exception(error) from error
+    ejemplar = _get_service(session).activate(ejemplar_id)
     return EjemplarResponseDTO.model_validate(ejemplar)
 
 
 @router.post("/{ejemplar_id}/desactivar", response_model=EjemplarResponseDTO)
-def desactivar(
+def deactivate(
     ejemplar_id: int,
     session: Session = Depends(obtener_session),
 ) -> EjemplarResponseDTO:
-    try:
-        ejemplar = _get_service(session).desactivar(ejemplar_id)
-    except ValueError as error:
-        raise _http_exception(error) from error
+    ejemplar = _get_service(session).deactivate(ejemplar_id)
     return EjemplarResponseDTO.model_validate(ejemplar)

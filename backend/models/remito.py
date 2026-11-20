@@ -8,13 +8,13 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base
 from .cambio_estado_remito import CambioEstadoRemito
-from ..state import obtener_estado
+from ..patrones.state import obtener_estado
 
 if TYPE_CHECKING:
     from .detalle_remito import DetalleRemito
     from .sede import Sede
     from .usuario import Usuario
-    from ..state.estado_remito import EstadoRemito
+    from ..patrones.state.estado_remito import EstadoRemito
 
 
 class Remito(Base):

@@ -4,8 +4,8 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..models.remito import Remito
-    from ..models.usuario import Usuario
+    from ...models.remito import Remito
+    from ...models.usuario import Usuario
 
 
 class EstadoRemito(ABC):

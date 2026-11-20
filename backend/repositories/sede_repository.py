@@ -14,7 +14,14 @@ from .base_repository import BaseRepository
 class SedeRepository(BaseRepository[Sede]):
     model = Sede
 
-    def tiene_operaciones_pendientes(self, sede_id: int) -> bool:
+    def get_active_by_id(self, entity_id: int) -> Sede | None:
+        statement = select(Sede).where(
+            Sede.id == entity_id,
+            Sede.activa.is_(True),
+        )
+        return self.session.scalar(statement)
+
+    def has_pending_operations(self, sede_id: int) -> bool:
         solicitudes = select(SolicitudPrestamo.id).where(
             or_(
                 SolicitudPrestamo.origen_id == sede_id,

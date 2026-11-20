@@ -7,8 +7,8 @@ from .en_transito import EnTransito
 from .estado_remito import EstadoRemito
 
 if TYPE_CHECKING:
-    from ..models.remito import Remito
-    from ..models.usuario import Usuario
+    from ...models.remito import Remito
+    from ...models.usuario import Usuario
 
 
 class Empaquetado(EstadoRemito):

@@ -69,7 +69,7 @@ class EjemplarRepository(BaseRepository[Ejemplar]):
             statement = statement.where(Ejemplar.id != exclude_id)
         return self.session.scalar(statement) is not None
 
-    def baja_logica(self, entity_id: int) -> Ejemplar | None:
+    def soft_delete(self, entity_id: int) -> Ejemplar | None:
         ejemplar = self.get_by_id(entity_id)
         if ejemplar is None:
             return None

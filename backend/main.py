@@ -2,7 +2,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import sessionmaker
 
 from .controllers.ejemplar_controller import router as ejemplar_router
@@ -11,6 +12,14 @@ from .controllers.remito_controller import router as remito_router
 from .controllers.sede_controller import router as sede_router
 from .controllers.socio_controller import router as socio_router
 from .database import inicializar_base_de_datos
+from .services.exceptions import ConflictError
+
+
+def _exception_response(error: Exception, status_code: int) -> JSONResponse:
+    return JSONResponse(
+        status_code=status_code,
+        content={"detail": str(error)},
+    )
 
 
 @asynccontextmanager
@@ -28,6 +37,32 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Gestión de biblioteca", lifespan=lifespan)
+
+
+@app.exception_handler(ConflictError)
+def handle_conflict(
+    _request: Request,
+    error: ConflictError,
+) -> JSONResponse:
+    return _exception_response(error, status.HTTP_409_CONFLICT)
+
+
+@app.exception_handler(LookupError)
+def handle_not_found(
+    _request: Request,
+    error: LookupError,
+) -> JSONResponse:
+    return _exception_response(error, status.HTTP_404_NOT_FOUND)
+
+
+@app.exception_handler(ValueError)
+def handle_validation_error(
+    _request: Request,
+    error: ValueError,
+) -> JSONResponse:
+    return _exception_response(error, status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+
 app.include_router(ejemplar_router)
 app.include_router(libro_router)
 app.include_router(remito_router)

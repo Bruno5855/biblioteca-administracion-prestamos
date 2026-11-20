@@ -7,8 +7,9 @@ from ..models import Remito, Usuario
 from ..repositories.remito_repository import RemitoRepository
 from ..repositories.sede_repository import SedeRepository
 from ..repositories.usuario_repository import UsuarioRepository
+from .exceptions import ConflictError
 
-Transicion = Callable[[Remito, Usuario], None]
+Transition = Callable[[Remito, Usuario], None]
 
 
 class RemitoService:
@@ -23,9 +24,9 @@ class RemitoService:
         self.usuario_repository = usuario_repository
 
     def create(self, datos: RemitoAltaDTO) -> RemitoDTO:
-        numero = self._validar_numero(datos.numero)
+        numero = datos.numero
         if self.remito_repository.get_by_numero(numero) is not None:
-            raise ValueError("Ya existe un remito con ese número")
+            raise ConflictError("Ya existe un remito con ese número")
 
         origen = self.sede_repository.get_by_id(datos.origen_id)
         if origen is None:
@@ -48,35 +49,34 @@ class RemitoService:
             for remito in self.remito_repository.get_all()
         ]
 
-    def get_by_id(self, remito_id: int) -> RemitoDTO | None:
+    def get_by_id(self, remito_id: int) -> RemitoDTO:
         remito = self.remito_repository.get_by_id(remito_id)
-        return self._to_dto(remito) if remito is not None else None
+        if remito is None:
+            raise LookupError("Remito no encontrado")
+        return self._to_dto(remito)
 
     def update(
         self,
         remito_id: int,
         datos: RemitoActualizacionDTO,
-    ) -> RemitoDTO | None:
+    ) -> RemitoDTO:
         remito = self.remito_repository.get_by_id(remito_id)
         if remito is None:
-            return None
+            raise LookupError("Remito no encontrado")
         if remito.estado_actual != "Creado":
-            raise ValueError("Solo se pueden editar remitos en estado Creado")
+            raise ConflictError("Solo se pueden editar remitos en estado Creado")
 
-        numero = (
-            self._validar_numero(datos.numero)
-            if datos.numero is not None
-            else remito.numero
-        )
+        cambios = datos.model_dump(exclude_unset=True)
+        if not cambios:
+            raise ValueError("Debe enviar al menos un campo para actualizar")
+        numero = cambios.get("numero", remito.numero)
         if numero != remito.numero:
             otro_remito = self.remito_repository.get_by_numero(numero)
             if otro_remito is not None:
-                raise ValueError("Ya existe un remito con ese número")
+                raise ConflictError("Ya existe un remito con ese número")
 
-        origen_id = datos.origen_id if datos.origen_id is not None else remito.origen_id
-        destino_id = (
-            datos.destino_id if datos.destino_id is not None else remito.destino_id
-        )
+        origen_id = cambios.get("origen_id", remito.origen_id)
+        destino_id = cambios.get("destino_id", remito.destino_id)
         origen = self.sede_repository.get_by_id(origen_id)
         if origen is None:
             raise LookupError("No existe la sede de origen")
@@ -90,53 +90,49 @@ class RemitoService:
         return self._to_dto(self.remito_repository.update(remito))
 
     def delete(self, remito_id: int) -> bool:
-        return self.remito_repository.delete(remito_id)
+        if not self.remito_repository.delete(remito_id):
+            raise LookupError("Remito no encontrado")
+        return True
 
-    def empaquetar(self, remito_id: int, usuario_id: int) -> RemitoDTO | None:
-        return self._transicionar(remito_id, usuario_id, Remito.empaquetar)
+    def pack(self, remito_id: int, usuario_id: int) -> RemitoDTO:
+        return self._transition(remito_id, usuario_id, Remito.empaquetar)
 
-    def despachar(self, remito_id: int, usuario_id: int) -> RemitoDTO | None:
-        return self._transicionar(remito_id, usuario_id, Remito.despachar)
+    def dispatch(self, remito_id: int, usuario_id: int) -> RemitoDTO:
+        return self._transition(remito_id, usuario_id, Remito.despachar)
 
-    def registrar_recepcion(
+    def register_receipt(
         self,
         remito_id: int,
         usuario_id: int,
-    ) -> RemitoDTO | None:
-        return self._transicionar(
+    ) -> RemitoDTO:
+        return self._transition(
             remito_id,
             usuario_id,
             Remito.registrar_recepcion,
         )
 
-    def cancelar(self, remito_id: int, usuario_id: int) -> RemitoDTO | None:
-        return self._transicionar(remito_id, usuario_id, Remito.cancelar)
+    def cancel(self, remito_id: int, usuario_id: int) -> RemitoDTO:
+        return self._transition(remito_id, usuario_id, Remito.cancelar)
 
-    def _transicionar(
+    def _transition(
         self,
         remito_id: int,
         usuario_id: int,
-        transicion: Transicion,
-    ) -> RemitoDTO | None:
+        transition: Transition,
+    ) -> RemitoDTO:
         remito = self.remito_repository.get_by_id(remito_id)
         if remito is None:
-            return None
+            raise LookupError("Remito no encontrado")
 
         usuario = self.usuario_repository.get_by_id(usuario_id)
         if usuario is None:
             raise LookupError("No existe el usuario")
 
-        transicion(remito, usuario)
+        try:
+            transition(remito, usuario)
+        except ValueError as error:
+            raise ConflictError(str(error)) from error
         return self._to_dto(self.remito_repository.update(remito))
-
-    @staticmethod
-    def _validar_numero(numero: str) -> str:
-        numero = numero.strip()
-        if not numero:
-            raise ValueError("El número del remito es obligatorio")
-        if len(numero) > 80:
-            raise ValueError("El número del remito no puede superar los 80 caracteres")
-        return numero
 
     @staticmethod
     def _to_dto(remito: Remito) -> RemitoDTO:

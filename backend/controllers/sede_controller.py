@@ -1,51 +1,33 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from ..database import obtener_session
 from ..dtos.sede_dto import (
     SedeAltaDTO,
     SedeModificacionDTO,
-    SedeEstadoDTO,
     SedeDTO,
 )
 from ..repositories.sede_repository import SedeRepository
 from ..services.sede_service import SedeService
 
-
-router = APIRouter(
-    prefix="/api/sedes",
-    tags=["Sedes"],
-)
+router = APIRouter(prefix="/api/sedes", tags=["Sedes"])
 
 
-def obtener_service(
-    session: Session = Depends(obtener_session),
-) -> SedeService:
-    repository = SedeRepository(session)
-    return SedeService(repository)
+def _get_service(session: Session = Depends(obtener_session)) -> SedeService:
+    return SedeService(SedeRepository(session))
 
 
-@router.post(
-    "",
-    response_model=SedeDTO,
-    status_code=status.HTTP_201_CREATED,
-)
+@router.post("", response_model=SedeDTO, status_code=status.HTTP_201_CREATED)
 def create(
     datos: SedeAltaDTO,
-    service: SedeService = Depends(obtener_service),
+    service: SedeService = Depends(_get_service),
 ) -> SedeDTO:
-    try:
-        return service.create(datos)
-    except ValueError as error:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(error),
-        ) from error
+    return service.create(datos)
 
 
 @router.get("", response_model=list[SedeDTO])
 def get_all(
-    service: SedeService = Depends(obtener_service),
+    service: SedeService = Depends(_get_service),
 ) -> list[SedeDTO]:
     return service.get_all()
 
@@ -53,52 +35,32 @@ def get_all(
 @router.get("/{sede_id}", response_model=SedeDTO)
 def get_by_id(
     sede_id: int,
-    service: SedeService = Depends(obtener_service),
+    service: SedeService = Depends(_get_service),
 ) -> SedeDTO:
-    try:
-        return service.get_by_id(sede_id)
-    except LookupError as error:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(error),
-        ) from error
+    return service.get_by_id(sede_id)
 
 
 @router.put("/{sede_id}", response_model=SedeDTO)
+@router.patch("/{sede_id}", response_model=SedeDTO)
 def update(
     sede_id: int,
     datos: SedeModificacionDTO,
-    service: SedeService = Depends(obtener_service),
+    service: SedeService = Depends(_get_service),
 ) -> SedeDTO:
-    try:
-        return service.update(sede_id, datos)
-    except LookupError as error:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(error),
-        ) from error
-    except ValueError as error:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(error),
-        ) from error
+    return service.update(sede_id, datos)
 
 
-@router.patch("/{sede_id}/estado", response_model=SedeDTO)
-def cambiar_estado(
+@router.patch("/{sede_id}/alta", response_model=SedeDTO)
+def activate(
     sede_id: int,
-    datos: SedeEstadoDTO,
-    service: SedeService = Depends(obtener_service),
+    service: SedeService = Depends(_get_service),
 ) -> SedeDTO:
-    try:
-        return service.cambiar_estado(sede_id, datos.activa)
-    except LookupError as error:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(error),
-        ) from error
-    except ValueError as error:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(error),
-        ) from error
+    return service.activate(sede_id)
+
+
+@router.patch("/{sede_id}/baja", response_model=SedeDTO)
+def deactivate(
+    sede_id: int,
+    service: SedeService = Depends(_get_service),
+) -> SedeDTO:
+    return service.deactivate(sede_id)

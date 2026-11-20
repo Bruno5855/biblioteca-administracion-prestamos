@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from ..database import obtener_session
@@ -8,31 +8,24 @@ from ..dtos.socio_dto import SocioDTO
 from ..repositories.socio_repository import SocioRepository
 from ..services.socio_service import SocioService
 
-
 router = APIRouter(prefix="/api/socios", tags=["Socios"])
 
 
-def obtener_service(session: Session = Depends(obtener_session)) -> SocioService:
+def _get_service(session: Session = Depends(obtener_session)) -> SocioService:
     return SocioService(SocioRepository(session))
 
 
 @router.post("", response_model=SocioDTO, status_code=status.HTTP_201_CREATED)
 def create(
     datos: SocioAltaDTO,
-    service: SocioService = Depends(obtener_service),
+    service: SocioService = Depends(_get_service),
 ) -> SocioDTO:
-    try:
-        return service.create(datos)
-    except ValueError as error:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(error),
-        ) from error
+    return service.create(datos)
 
 
 @router.get("", response_model=list[SocioDTO])
 def get_all(
-    service: SocioService = Depends(obtener_service),
+    service: SocioService = Depends(_get_service),
 ) -> list[SocioDTO]:
     return service.get_all()
 
@@ -40,15 +33,9 @@ def get_all(
 @router.get("/{socio_id}", response_model=SocioDTO)
 def get_by_id(
     socio_id: int,
-    service: SocioService = Depends(obtener_service),
+    service: SocioService = Depends(_get_service),
 ) -> SocioDTO:
-    socio = service.get_by_id(socio_id)
-    if socio is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Socio no encontrado",
-        )
-    return socio
+    return service.get_by_id(socio_id)
 
 
 @router.put("/{socio_id}", response_model=SocioDTO)
@@ -56,60 +43,30 @@ def get_by_id(
 def update(
     socio_id: int,
     datos: SocioActualizacionDTO,
-    service: SocioService = Depends(obtener_service),
+    service: SocioService = Depends(_get_service),
 ) -> SocioDTO:
-    try:
-        socio = service.update(socio_id, datos)
-    except ValueError as error:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(error),
-        ) from error
-
-    if socio is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Socio no encontrado",
-        )
-    return socio
+    return service.update(socio_id, datos)
 
 
 @router.delete("/{socio_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete(
     socio_id: int,
-    service: SocioService = Depends(obtener_service),
+    service: SocioService = Depends(_get_service),
 ) -> None:
-    if not service.delete(socio_id):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Socio no encontrado",
-        )
+    service.delete(socio_id)
 
 
 @router.patch("/{socio_id}/alta", response_model=SocioDTO)
 def activate(
     socio_id: int,
-    service: SocioService = Depends(obtener_service),
+    service: SocioService = Depends(_get_service),
 ) -> SocioDTO:
-    socio = service.activate(socio_id)
-    if socio is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Socio no encontrado",
-        )
-    return socio
+    return service.activate(socio_id)
 
 
 @router.patch("/{socio_id}/baja", response_model=SocioDTO)
 def deactivate(
     socio_id: int,
-    service: SocioService = Depends(obtener_service),
+    service: SocioService = Depends(_get_service),
 ) -> SocioDTO:
-    socio = service.deactivate(socio_id)
-    if socio is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Socio no encontrado",
-        )
-    return socio
-
+    return service.deactivate(socio_id)

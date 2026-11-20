@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
 from ..database import obtener_session
@@ -16,7 +16,7 @@ from ..services.remito_service import RemitoService
 router = APIRouter(prefix="/api/remitos", tags=["Remitos"])
 
 
-def obtener_service(session: Session = Depends(obtener_session)) -> RemitoService:
+def _get_service(session: Session = Depends(obtener_session)) -> RemitoService:
     return RemitoService(
         RemitoRepository(session),
         SedeRepository(session),
@@ -27,25 +27,14 @@ def obtener_service(session: Session = Depends(obtener_session)) -> RemitoServic
 @router.post("", response_model=RemitoDTO, status_code=status.HTTP_201_CREATED)
 def create(
     datos: RemitoAltaDTO,
-    service: RemitoService = Depends(obtener_service),
+    service: RemitoService = Depends(_get_service),
 ) -> RemitoDTO:
-    try:
-        return service.create(datos)
-    except ValueError as error:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(error),
-        ) from error
-    except LookupError as error:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(error),
-        ) from error
+    return service.create(datos)
 
 
 @router.get("", response_model=list[RemitoDTO])
 def get_all(
-    service: RemitoService = Depends(obtener_service),
+    service: RemitoService = Depends(_get_service),
 ) -> list[RemitoDTO]:
     return service.get_all()
 
@@ -53,15 +42,9 @@ def get_all(
 @router.get("/{remito_id}", response_model=RemitoDTO)
 def get_by_id(
     remito_id: int,
-    service: RemitoService = Depends(obtener_service),
+    service: RemitoService = Depends(_get_service),
 ) -> RemitoDTO:
-    remito = service.get_by_id(remito_id)
-    if remito is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Remito no encontrado",
-        )
-    return remito
+    return service.get_by_id(remito_id)
 
 
 @router.put("/{remito_id}", response_model=RemitoDTO)
@@ -69,115 +52,63 @@ def get_by_id(
 def update(
     remito_id: int,
     datos: RemitoActualizacionDTO,
-    service: RemitoService = Depends(obtener_service),
+    service: RemitoService = Depends(_get_service),
 ) -> RemitoDTO:
-    try:
-        remito = service.update(remito_id, datos)
-    except ValueError as error:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(error),
-        ) from error
-    except LookupError as error:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(error),
-        ) from error
-
-    if remito is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Remito no encontrado",
-        )
-    return remito
+    return service.update(remito_id, datos)
 
 
 @router.delete("/{remito_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete(
     remito_id: int,
-    service: RemitoService = Depends(obtener_service),
+    service: RemitoService = Depends(_get_service),
 ) -> Response:
-    if not service.delete(remito_id):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Remito no encontrado",
-        )
+    service.delete(remito_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/{remito_id}/empaquetar", response_model=RemitoDTO)
-def empaquetar(
+def pack(
     remito_id: int,
     datos: CambioEstadoRemitoDTO,
-    service: RemitoService = Depends(obtener_service),
+    service: RemitoService = Depends(_get_service),
 ) -> RemitoDTO:
-    return _ejecutar_transicion(
-        service.empaquetar,
-        remito_id,
-        datos.usuario_id,
-    )
+    return _execute_transition(service.pack, remito_id, datos.usuario_id)
 
 
 @router.post("/{remito_id}/despachar", response_model=RemitoDTO)
-def despachar(
+def dispatch(
     remito_id: int,
     datos: CambioEstadoRemitoDTO,
-    service: RemitoService = Depends(obtener_service),
+    service: RemitoService = Depends(_get_service),
 ) -> RemitoDTO:
-    return _ejecutar_transicion(
-        service.despachar,
-        remito_id,
-        datos.usuario_id,
-    )
+    return _execute_transition(service.dispatch, remito_id, datos.usuario_id)
 
 
 @router.post("/{remito_id}/registrar-recepcion", response_model=RemitoDTO)
-def registrar_recepcion(
+def register_receipt(
     remito_id: int,
     datos: CambioEstadoRemitoDTO,
-    service: RemitoService = Depends(obtener_service),
+    service: RemitoService = Depends(_get_service),
 ) -> RemitoDTO:
-    return _ejecutar_transicion(
-        service.registrar_recepcion,
+    return _execute_transition(
+        service.register_receipt,
         remito_id,
         datos.usuario_id,
     )
 
 
 @router.post("/{remito_id}/cancelar", response_model=RemitoDTO)
-def cancelar(
+def cancel(
     remito_id: int,
     datos: CambioEstadoRemitoDTO,
-    service: RemitoService = Depends(obtener_service),
+    service: RemitoService = Depends(_get_service),
 ) -> RemitoDTO:
-    return _ejecutar_transicion(
-        service.cancelar,
-        remito_id,
-        datos.usuario_id,
-    )
+    return _execute_transition(service.cancel, remito_id, datos.usuario_id)
 
 
-def _ejecutar_transicion(
-    transicionar: Callable[[int, int], RemitoDTO | None],
+def _execute_transition(
+    transition: Callable[[int, int], RemitoDTO],
     remito_id: int,
     usuario_id: int,
 ) -> RemitoDTO:
-    try:
-        remito = transicionar(remito_id, usuario_id)
-    except ValueError as error:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(error),
-        ) from error
-    except LookupError as error:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(error),
-        ) from error
-
-    if remito is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Remito no encontrado",
-        )
-    return remito
+    return transition(remito_id, usuario_id)

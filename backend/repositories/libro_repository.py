@@ -53,7 +53,7 @@ class LibroRepository(BaseRepository[Libro]):
             statement = statement.where(Libro.id != exclude_id)
         return self.session.scalar(statement) is not None
 
-    def baja_logica(self, entity_id: int) -> bool:
+    def soft_delete(self, entity_id: int) -> bool:
         libro = self.get_by_id(entity_id)
         if libro is None:
             return False
