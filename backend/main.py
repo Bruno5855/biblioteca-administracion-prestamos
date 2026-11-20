@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from .controllers.ejemplar_controller import router as ejemplar_router
 from .controllers.libro_controller import router as libro_router
 from .controllers.remito_controller import router as remito_router
+from .controllers.socio_controller import router as socio_router
 from .database import inicializar_base_de_datos
 
 
@@ -29,6 +30,7 @@ app = FastAPI(title="Gestión de biblioteca", lifespan=lifespan)
 app.include_router(ejemplar_router)
 app.include_router(libro_router)
 app.include_router(remito_router)
+app.include_router(socio_router)
 
 
 if __name__ == "__main__":
