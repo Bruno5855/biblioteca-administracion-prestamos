@@ -42,6 +42,25 @@ class EjemplarRepository(BaseRepository[Ejemplar]):
         )
         return list(self.session.scalars(statement).all())
 
+    def find_available_for_reservation(
+        self,
+        libro_id: int,
+        sede_id: int,
+    ) -> Ejemplar | None:
+        statement = (
+            select(Ejemplar)
+            .where(
+                Ejemplar.libro_id == libro_id,
+                Ejemplar.activo.is_(True),
+                Ejemplar.disponible.is_(True),
+                Ejemplar.sede_propietaria_id == sede_id,
+                Ejemplar.sede_actual_id == sede_id,
+            )
+            .order_by(Ejemplar.id)
+            .limit(1)
+        )
+        return self.session.scalar(statement)
+
     def find_by_condicion(self, condicion: str) -> list[Ejemplar]:
         statement = select(Ejemplar).where(
             Ejemplar.condicion.ilike(f"%{condicion}%"),

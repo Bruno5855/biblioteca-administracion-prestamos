@@ -9,10 +9,12 @@ from sqlalchemy.orm import sessionmaker
 from .controllers.ejemplar_controller import router as ejemplar_router
 from .controllers.libro_controller import router as libro_router
 from .controllers.remito_controller import router as remito_router
+from .controllers.reserva_controller import router as reserva_router
 from .controllers.sede_controller import router as sede_router
 from .controllers.socio_controller import router as socio_router
 from .database import inicializar_base_de_datos
 from .services.exceptions import ConflictError
+from .services.reserva_service import build_reserva_service
 
 
 def _exception_response(error: Exception, status_code: int) -> JSONResponse:
@@ -31,6 +33,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         expire_on_commit=False,
     )
     try:
+        with app.state.session_factory() as session:
+            build_reserva_service(session).regularize_expired_reservations()
         yield
     finally:
         engine.dispose()
@@ -66,6 +70,7 @@ def handle_validation_error(
 app.include_router(ejemplar_router)
 app.include_router(libro_router)
 app.include_router(remito_router)
+app.include_router(reserva_router)
 app.include_router(sede_router)
 app.include_router(socio_router)
 

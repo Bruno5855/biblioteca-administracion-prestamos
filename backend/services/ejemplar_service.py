@@ -1,3 +1,5 @@
+from sqlalchemy.exc import SQLAlchemyError
+
 from ..dtos.ejemplar_dto import EjemplarCreateDTO, EjemplarUpdateDTO
 from ..models import Ejemplar, Libro
 from ..repositories.ejemplar_repository import EjemplarRepository
@@ -5,6 +7,7 @@ from ..repositories.libro_repository import LibroRepository
 from ..repositories.sede_repository import SedeRepository
 from .base_service import BaseService
 from .exceptions import ConflictError
+from .reserva_service import ReservaService
 
 
 class EjemplarService(BaseService[Ejemplar]):
@@ -13,11 +16,13 @@ class EjemplarService(BaseService[Ejemplar]):
         repository: EjemplarRepository,
         libro_repository: LibroRepository,
         sede_repository: SedeRepository,
+        reserva_service: ReservaService | None = None,
     ) -> None:
         super().__init__(repository)
         self.repository = repository
         self.libro_repository = libro_repository
         self.sede_repository = sede_repository
+        self.reserva_service = reserva_service
 
     def get_all(self) -> list[Ejemplar]:
         return self.repository.get_all()
@@ -55,17 +60,28 @@ class EjemplarService(BaseService[Ejemplar]):
                 f"Ya existe un ejemplar con el código '{datos.codigo}'"
             )
 
-        return super().create(
-            Ejemplar(
-                codigo=datos.codigo,
-                condicion=datos.condicion,
-                libro_id=datos.libro_id,
-                sede_propietaria_id=datos.sede_propietaria_id,
-                sede_actual_id=sede_actual_id,
-                activo=True,
-                disponible=True,
-            )
+        ejemplar = Ejemplar(
+            codigo=datos.codigo,
+            condicion=datos.condicion,
+            libro_id=datos.libro_id,
+            sede_propietaria_id=datos.sede_propietaria_id,
+            sede_actual_id=sede_actual_id,
+            activo=True,
+            disponible=True,
         )
+        try:
+            self.repository.session.add(ejemplar)
+            self.repository.session.flush()
+            if self.reserva_service is not None:
+                self.reserva_service.assign_available_copy(ejemplar)
+            self.repository.session.commit()
+        except SQLAlchemyError:
+            self.repository.session.rollback()
+            raise
+        self.repository.session.refresh(ejemplar)
+        if self.reserva_service is not None:
+            self.reserva_service.publicar_notificaciones()
+        return ejemplar
 
     def update(self, ejemplar_id: int, datos: EjemplarUpdateDTO) -> Ejemplar:
         ejemplar = self.repository.get_by_id(ejemplar_id)
@@ -92,9 +108,29 @@ class EjemplarService(BaseService[Ejemplar]):
                 "actual",
             )
 
+        if (
+            self.reserva_service is not None
+            and self.reserva_service.has_ready_reservation(ejemplar_id)
+            and {
+                "activo",
+                "disponible",
+                "libro_id",
+                "sede_actual_id",
+                "sede_propietaria_id",
+            }.intersection(cambios)
+        ):
+            raise ConflictError(
+                "No se puede cambiar un ejemplar asignado a una reserva lista"
+            )
+
         for atributo, valor in cambios.items():
             setattr(ejemplar, atributo, valor)
-        return self.repository.update(ejemplar)
+        if ejemplar.disponible and self.reserva_service is not None:
+            self.reserva_service.assign_available_copy(ejemplar)
+        updated = self.repository.update(ejemplar)
+        if self.reserva_service is not None:
+            self.reserva_service.publicar_notificaciones()
+        return updated
 
     def delete(self, ejemplar_id: int) -> bool:
         ejemplar = self._require_active_ejemplar(ejemplar_id)
@@ -115,10 +151,22 @@ class EjemplarService(BaseService[Ejemplar]):
 
     def release(self, ejemplar_id: int) -> Ejemplar:
         ejemplar = self._require_active_ejemplar(ejemplar_id)
+        if (
+            self.reserva_service is not None
+            and self.reserva_service.has_ready_reservation(ejemplar_id)
+        ):
+            raise ConflictError(
+                "El ejemplar está asignado a una reserva lista para retirar"
+            )
         if ejemplar.disponible:
             raise ConflictError(f"El ejemplar {ejemplar_id} ya está disponible")
         ejemplar.disponible = True
-        return self.repository.update(ejemplar)
+        if self.reserva_service is not None:
+            self.reserva_service.assign_available_copy(ejemplar)
+        updated = self.repository.update(ejemplar)
+        if self.reserva_service is not None:
+            self.reserva_service.publicar_notificaciones()
+        return updated
 
     def activate(self, ejemplar_id: int) -> Ejemplar:
         ejemplar = self.repository.get_any_by_id(ejemplar_id)
@@ -131,7 +179,12 @@ class EjemplarService(BaseService[Ejemplar]):
         if ejemplar.sede_actual_id is not None:
             self._require_sede(ejemplar.sede_actual_id, "actual")
         ejemplar.activo = True
-        return self.repository.update(ejemplar)
+        if ejemplar.disponible and self.reserva_service is not None:
+            self.reserva_service.assign_available_copy(ejemplar)
+        updated = self.repository.update(ejemplar)
+        if self.reserva_service is not None:
+            self.reserva_service.publicar_notificaciones()
+        return updated
 
     def deactivate(self, ejemplar_id: int) -> Ejemplar:
         ejemplar = self._require_active_ejemplar(ejemplar_id)
