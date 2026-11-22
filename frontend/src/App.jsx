@@ -1,0 +1,98 @@
+import React, { useState } from 'react';
+import { BibliotecaProvider } from './controllers/BibliotecaContext';
+import { Sidebar } from './components/Layout/Sidebar';
+import { Topbar } from './components/Layout/Topbar';
+import { ToastContainer } from './components/Feedback/ToastContainer';
+
+import { DashboardPage } from './pages/DashboardPage';
+import { SedesPage } from './pages/SedesPage';
+import { SociosPage } from './pages/SociosPage';
+import { CatalogoPage } from './pages/CatalogoPage';
+import { PrestamosPage } from './pages/PrestamosPage';
+import { RemitosPage } from './pages/RemitosPage';
+import { DisponibilidadPage } from './pages/DisponibilidadPage';
+import { ReservasPage } from './pages/ReservasPage';
+import { DevolucionesPage } from './pages/DevolucionesPage';
+import { ReportesPage } from './pages/ReportesPage';
+
+function AppShell() {
+  const [activeView, setActiveView] = useState('dashboard');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [prefillEjemplarId, setPrefillEjemplarId] = useState(null);
+  const [prefillLibroId, setPrefillLibroId] = useState(null);
+
+  const handleQuickLoan = (ejemplarId) => {
+    setPrefillEjemplarId(ejemplarId);
+    setActiveView('prestamos');
+  };
+
+  const handleQuickReserve = (libroId) => {
+    setPrefillLibroId(libroId);
+    setActiveView('reservas');
+  };
+
+  const renderPage = () => {
+    switch (activeView) {
+      case 'dashboard':
+        return <DashboardPage onNavigate={setActiveView} />;
+      case 'sedes':
+        return <SedesPage />;
+      case 'socios':
+        return <SociosPage />;
+      case 'catalogo':
+        return <CatalogoPage />;
+      case 'prestamos':
+        return <PrestamosPage prefillEjemplarId={prefillEjemplarId} />;
+      case 'remitos':
+        return <RemitosPage />;
+      case 'disponibilidad':
+        return (
+          <DisponibilidadPage
+            onQuickLoan={handleQuickLoan}
+            onQuickReserve={handleQuickReserve}
+          />
+        );
+      case 'reservas':
+        return <ReservasPage prefillLibroId={prefillLibroId} />;
+      case 'devoluciones':
+        return <DevolucionesPage />;
+      case 'reportes':
+        return <ReportesPage />;
+      default:
+        return <DashboardPage onNavigate={setActiveView} />;
+    }
+  };
+
+  return (
+    <div className="app-shell">
+      <Sidebar
+        activeView={activeView}
+        onSelectView={(view) => {
+          setPrefillEjemplarId(null);
+          setPrefillLibroId(null);
+          setActiveView(view);
+        }}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
+
+      <div className="main-area">
+        <Topbar
+          activeView={activeView}
+          onOpenSidebar={() => setSidebarOpen(true)}
+        />
+        <main className="page-content">{renderPage()}</main>
+      </div>
+
+      <ToastContainer />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <BibliotecaProvider>
+      <AppShell />
+    </BibliotecaProvider>
+  );
+}
