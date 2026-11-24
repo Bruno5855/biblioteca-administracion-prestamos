@@ -26,7 +26,7 @@ def _get_service(session: Session) -> EjemplarService:
     )
 
 
-@router.get("/", response_model=list[EjemplarResponseDTO])
+@router.get("", response_model=list[EjemplarResponseDTO])
 def get_all(
     session: Session = Depends(obtener_session),
 ) -> list[EjemplarResponseDTO]:
@@ -88,7 +88,7 @@ def get_by_condition(
 
 
 @router.post(
-    "/",
+    "",
     response_model=EjemplarResponseDTO,
     status_code=status.HTTP_201_CREATED,
 )

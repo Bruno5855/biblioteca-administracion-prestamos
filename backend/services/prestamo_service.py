@@ -1,36 +1,221 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from ..dtos.prestamo_alta_dto import (
+    PrestamoAltaDTO,
+    PrestamoAltaRespuestaDTO,
+    PrestamoRegistradoDTO,
+    RemitoCreadoDTO,
+)
 from ..dtos.prestamo_dto import DevolucionAltaDTO, DevolucionDTO
 from ..models import (
-    CambioEstadoRemito,
     DetalleRemito,
     Inhabilitacion,
     Prestamo,
     Remito,
+    Reserva,
+    SolicitudPrestamo,
 )
 from ..repositories.ejemplar_repository import EjemplarRepository
+from ..repositories.libro_repository import LibroRepository
 from ..repositories.prestamo_repository import PrestamoRepository
+from ..repositories.remito_repository import RemitoRepository
+from ..repositories.reserva_repository import ReservaRepository
 from ..repositories.sede_repository import SedeRepository
+from ..repositories.socio_repository import SocioRepository
+from ..repositories.solicitud_prestamo_repository import SolicitudPrestamoRepository
 from ..repositories.usuario_repository import UsuarioRepository
 from .base_service import BaseService
 from .exceptions import ConflictError
 
 
 class PrestamoService(BaseService[Prestamo]):
+    MAX_OPERACIONES = 3
+
     def __init__(
         self,
         repository: PrestamoRepository,
         ejemplar_repository: EjemplarRepository,
         sede_repository: SedeRepository,
         usuario_repository: UsuarioRepository,
+        libro_repository: LibroRepository,
+        socio_repository: SocioRepository,
+        solicitud_repository: SolicitudPrestamoRepository,
+        reserva_repository: ReservaRepository,
+        remito_repository: RemitoRepository,
     ) -> None:
         super().__init__(repository)
         self.session = repository.session
         self.ejemplar_repository = ejemplar_repository
         self.sede_repository = sede_repository
         self.usuario_repository = usuario_repository
+        self.libro_repository = libro_repository
+        self.socio_repository = socio_repository
+        self.solicitud_repository = solicitud_repository
+        self.reserva_repository = reserva_repository
+        self.remito_repository = remito_repository
+
+    def registrar_prestamo(
+        self,
+        datos: PrestamoAltaDTO,
+    ) -> PrestamoAltaRespuestaDTO:
+        if datos.vence_fecha < date.today():
+            raise ValueError("La fecha de vencimiento no puede ser anterior a hoy")
+
+        socio = self.socio_repository.get_by_id(datos.socio_id)
+        if socio is None:
+            raise LookupError(f"No existe un socio con id {datos.socio_id}")
+        if not socio.activo:
+            raise ConflictError(f"El socio {datos.socio_id} no está activo")
+
+        libro = self.libro_repository.get_by_id(datos.libro_id)
+        if libro is None:
+            raise LookupError(f"No existe un libro activo con id {datos.libro_id}")
+
+        ejemplar = self.ejemplar_repository.get_by_id(datos.ejemplar_id)
+        if ejemplar is None:
+            raise LookupError(
+                f"No existe un ejemplar activo con id {datos.ejemplar_id}"
+            )
+        if ejemplar.libro_id != libro.id:
+            raise ConflictError("El ejemplar no pertenece al libro indicado")
+        if not ejemplar.disponible:
+            raise ConflictError(
+                f"El ejemplar {datos.ejemplar_id} no está disponible"
+            )
+
+        origen = self.sede_repository.get_active_by_id(datos.origen_id)
+        if origen is None:
+            raise LookupError(
+                f"No existe una sede de origen activa con id {datos.origen_id}"
+            )
+        retiro = self.sede_repository.get_active_by_id(datos.retiro_id)
+        if retiro is None:
+            raise LookupError(
+                f"No existe una sede de retiro activa con id {datos.retiro_id}"
+            )
+        if ejemplar.sede_actual_id != origen.id:
+            raise ConflictError(
+                "El ejemplar no se encuentra físicamente en la sede de origen"
+            )
+        if datos.tipo == "LOCAL" and origen.id != retiro.id:
+            raise ConflictError(
+                "En un préstamo local, la sede de origen y retiro deben coincidir"
+            )
+        if datos.tipo == "INTERBIBLIOTECARIO" and origen.id == retiro.id:
+            raise ConflictError(
+                "En un préstamo interbibliotecario, origen y retiro deben ser diferentes"
+            )
+        if datos.generar_remito and datos.tipo != "INTERBIBLIOTECARIO":
+            raise ValueError(
+                "Solo se puede generar un remito para préstamos interbibliotecarios"
+            )
+
+        creador = self.usuario_repository.get_by_id(datos.creador_id)
+        if creador is None:
+            raise LookupError(f"No existe un usuario con id {datos.creador_id}")
+        if not creador.activo:
+            raise ConflictError(f"El usuario {datos.creador_id} no está activo")
+
+        if (
+            self.solicitud_repository.contar_operaciones_activas(socio.id)
+            >= self.MAX_OPERACIONES
+        ):
+            raise ConflictError(
+                "El socio ya tiene el máximo de 3 solicitudes o préstamos activos"
+            )
+
+        reserva: Reserva | None = None
+        if datos.reserva_id is not None:
+            reserva = self.reserva_repository.get_by_id(datos.reserva_id)
+            if reserva is None:
+                raise LookupError(f"No existe una reserva con id {datos.reserva_id}")
+            if (
+                reserva.estado.upper() != "LISTA"
+                or reserva.socio_id != socio.id
+                or reserva.libro_id != libro.id
+                or reserva.sede_retiro_id != retiro.id
+                or reserva.ejemplar_id != ejemplar.id
+            ):
+                raise ConflictError(
+                    "La reserva no está lista para retirar este ejemplar"
+                )
+
+        remito: Remito | None = None
+        numero_remito: str | None = None
+        ahora = datetime.now()
+        if datos.generar_remito:
+            numero_remito = (datos.numero_remito or "").strip()
+            if not numero_remito:
+                numero_remito = f"REM-{ahora:%Y%m%d%H%M%S%f}"
+            if self.remito_repository.get_by_numero(numero_remito) is not None:
+                raise ConflictError("Ya existe un remito con ese número")
+
+        solicitud = SolicitudPrestamo(
+            tipo=datos.tipo,
+            estado="ENTREGADA" if datos.tipo == "LOCAL" else "APROBADA",
+            creada=ahora,
+            inicio_disponibilidad=ahora if datos.tipo == "LOCAL" else None,
+            socio_id=socio.id,
+            libro_id=libro.id,
+            creador_id=creador.id,
+            ejemplar_id=ejemplar.id,
+            reserva_id=reserva.id if reserva else None,
+            origen_id=origen.id,
+            retiro_id=retiro.id,
+        )
+        prestamo = Prestamo(
+            vence_fecha=datos.vence_fecha,
+            fecha_devolucion=None,
+            solicitud=solicitud,
+            responsable_entrega_id=creador.id,
+        )
+        solicitud.prestamo = prestamo
+        ejemplar.disponible = False
+
+        if reserva is not None:
+            reserva.estado = "ATENDIDA"
+
+        if datos.generar_remito:
+            remito = Remito(
+                numero=numero_remito,
+                origen=origen,
+                destino=retiro,
+                creador=creador,
+            )
+            remito.detalles.append(DetalleRemito(solicitud=solicitud))
+
+        try:
+            self.session.add(solicitud)
+            self.session.add(prestamo)
+            if remito is not None:
+                self.session.add(remito)
+            self.session.flush()
+            self.session.commit()
+            self.session.refresh(solicitud)
+            self.session.refresh(prestamo)
+            if remito is not None:
+                self.session.refresh(remito)
+        except SQLAlchemyError:
+            self.session.rollback()
+            raise
+
+        return PrestamoAltaRespuestaDTO(
+            solicitud=solicitud,
+            prestamo=PrestamoRegistradoDTO(
+                id=prestamo.id,
+                solicitud_id=prestamo.solicitud_id,
+                socio_id=socio.id,
+                ejemplar_id=ejemplar.id,
+                vence_fecha=prestamo.vence_fecha,
+            ),
+            remito_creado=(
+                RemitoCreadoDTO(id=remito.id, numero=remito.numero)
+                if remito is not None
+                else None
+            ),
+        )
 
     def registrar_devolucion(self, datos: DevolucionAltaDTO) -> DevolucionDTO:
         prestamo = self.repository.get_by_id(datos.prestamo_id)

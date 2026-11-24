@@ -1,4 +1,6 @@
-__pycache__
+# Archivos generados por Python
+__pycache__/
+*.pyc
+
+# Base de datos SQLite
 data/biblioteca.db
-./__pycache__
-./*/__pycache__

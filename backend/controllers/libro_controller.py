@@ -13,7 +13,7 @@ def _get_service(session: Session) -> LibroService:
     return LibroService(LibroRepository(session))
 
 
-@router.get("/", response_model=list[LibroResponseDTO])
+@router.get("", response_model=list[LibroResponseDTO])
 def get_all(session: Session = Depends(obtener_session)) -> list[LibroResponseDTO]:
     return [_to_dto(libro) for libro in _get_service(session).get_all()]
 
@@ -52,7 +52,7 @@ def get_by_id(
     return _to_dto(_get_service(session).get_by_id(libro_id))
 
 
-@router.post("/", response_model=LibroResponseDTO, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=LibroResponseDTO, status_code=status.HTTP_201_CREATED)
 def create(
     datos: LibroCreateDTO,
     session: Session = Depends(obtener_session),

@@ -14,7 +14,7 @@ from ..repositories.usuario_repository import UsuarioRepository
 from ..services.solicitud_prestamo_service import SolicitudPrestamoService
 
 router = APIRouter(
-    prefix="/api/solicitudes-prestamo",
+    prefix="/api/solicitudes",
     tags=["Solicitudes de préstamo"],
 )
 
