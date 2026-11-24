@@ -12,6 +12,7 @@ from .controllers.remito_controller import router as remito_router
 from .controllers.reserva_controller import router as reserva_router
 from .controllers.sede_controller import router as sede_router
 from .controllers.socio_controller import router as socio_router
+from .controllers.solicitud_prestamo_controller import router as solicitud_prestamo_router
 from .database import inicializar_base_de_datos
 from .services.exceptions import ConflictError
 from .services.reserva_service import build_reserva_service
@@ -73,6 +74,7 @@ app.include_router(remito_router)
 app.include_router(reserva_router)
 app.include_router(sede_router)
 app.include_router(socio_router)
+app.include_router(solicitud_prestamo_router)
 
 
 if __name__ == "__main__":
