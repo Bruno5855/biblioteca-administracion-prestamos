@@ -55,41 +55,72 @@ async function withFallback(apiFn, mockFn) {
 
 export const bibliotecaService = {
   async loadAllData() {
-    return withFallback(
-      async () => {
-        const [
-          sedes,
-          socios,
-          libros,
-          ejemplares,
-          reservas,
-          solicitudes_prestamo,
-          prestamos,
-          remitos,
-        ] = await Promise.all([
-          apiClient.get('/sedes/'),
-          apiClient.get('/socios/'),
-          apiClient.get('/libros/'),
-          apiClient.get('/ejemplares/'),
-          apiClient.get('/reservas/'),
-          apiClient.get('/solicitudes/'),
-          apiClient.get('/prestamos/'),
-          apiClient.get('/remitos/'),
-        ]);
-        return {
-          usuarios: createInitialMockData().usuarios,
-          sedes: sedes.map(DataAdapters.sede),
-          socios: socios.map(DataAdapters.socio),
-          libros: libros.map(DataAdapters.libro),
-          ejemplares: ejemplares.map(DataAdapters.ejemplar),
-          reservas: reservas.map(DataAdapters.reserva),
-          solicitudes_prestamo: solicitudes_prestamo.map(DataAdapters.solicitudPrestamo),
-          prestamos: prestamos.map(DataAdapters.prestamo),
-          remitos: remitos.map(DataAdapters.remito),
-        };
-      },
-      () => loadMockStore()
-    );
+    const mockData = loadMockStore();
+    const [
+      sedes,
+      socios,
+      libros,
+      ejemplares,
+      reservas,
+      solicitudes_prestamo,
+      prestamos,
+      remitos,
+    ] = await Promise.all([
+      withFallback(
+        () => apiClient.get('/sedes').then((items) => items.map(DataAdapters.sede)),
+        () => mockData.sedes
+      ),
+      withFallback(
+        () => apiClient.get('/socios').then((items) => items.map(DataAdapters.socio)),
+        () => mockData.socios
+      ),
+      withFallback(
+        () => apiClient.get('/libros/').then((items) => items.map(DataAdapters.libro)),
+        () => mockData.libros
+      ),
+      withFallback(
+        () =>
+          apiClient
+            .get('/ejemplares/')
+            .then((items) => items.map(DataAdapters.ejemplar)),
+        () => mockData.ejemplares
+      ),
+      withFallback(
+        () =>
+          apiClient.get('/reservas/').then((items) => items.map(DataAdapters.reserva)),
+        () => mockData.reservas
+      ),
+      withFallback(
+        () =>
+          apiClient
+            .get('/solicitudes/')
+            .then((items) => items.map(DataAdapters.solicitudPrestamo)),
+        () => mockData.solicitudes_prestamo
+      ),
+      withFallback(
+        () =>
+          apiClient
+            .get('/prestamos/')
+            .then((items) => items.map(DataAdapters.prestamo)),
+        () => mockData.prestamos
+      ),
+      withFallback(
+        () => apiClient.get('/remitos').then((items) => items.map(DataAdapters.remito)),
+        () => mockData.remitos
+      ),
+    ]);
+
+    return {
+      usuarios: mockData.usuarios,
+      sedes,
+      socios,
+      libros,
+      ejemplares,
+      reservas,
+      solicitudes_prestamo,
+      prestamos,
+      remitos,
+    };
   },
 
   resetMockData() {
@@ -101,7 +132,7 @@ export const bibliotecaService = {
   // --- SEDES ---
   async createSede(payload) {
     return withFallback(
-      () => apiClient.post('/sedes/', payload).then(DataAdapters.sede),
+      () => apiClient.post('/sedes', payload).then(DataAdapters.sede),
       () => {
         const db = loadMockStore();
         const nueva = DataAdapters.sede({
@@ -130,10 +161,26 @@ export const bibliotecaService = {
     );
   },
 
+  async setSedeActiva(id, activa) {
+    if (!APP_CONFIG.USE_MOCK_DATA) {
+      const accion = activa ? 'alta' : 'baja';
+      const sede = await apiClient.patch(`/sedes/${id}/${accion}`);
+      return DataAdapters.sede(sede);
+    }
+
+    const db = loadMockStore();
+    const sede = db.sedes.find((item) => item.id === Number(id));
+    if (!sede) throw new Error(`No se encontró la sede ${id} en los datos mock.`);
+
+    sede.activa = activa;
+    saveMockStore(db);
+    return DataAdapters.sede(sede);
+  },
+
   // --- SOCIOS ---
   async createSocio(payload) {
     return withFallback(
-      () => apiClient.post('/socios/', payload).then(DataAdapters.socio),
+      () => apiClient.post('/socios', payload).then(DataAdapters.socio),
       () => {
         const db = loadMockStore();
         const nuevo = DataAdapters.socio({
@@ -428,7 +475,7 @@ export const bibliotecaService = {
     return withFallback(
       () =>
         apiClient
-          .post('/remitos/', { numero, origen_id, destino_id, solicitud_ids })
+          .post('/remitos', { numero, origen_id, destino_id, solicitud_ids })
           .then(DataAdapters.remito),
       () => {
         const db = loadMockStore();

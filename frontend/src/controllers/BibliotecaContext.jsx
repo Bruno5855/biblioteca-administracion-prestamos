@@ -115,9 +115,23 @@ export function BibliotecaProvider({ children }) {
 
   const toggleSedeActiva = useCallback(
     async (sede) => {
-      const updated = await bibliotecaService.updateSede(sede.id, {
-        activa: !sede.activa,
-      });
+      let updated;
+      try {
+        updated = await bibliotecaService.setSedeActiva(
+          sede.id,
+          !sede.activa
+        );
+      } catch (error) {
+        bibliotecaEventBus.notify({
+          type: DOMAIN_EVENTS.SISTEMA_INFO,
+          severity: 'error',
+          title: 'No se pudo actualizar la sede',
+          message: error.message,
+          entityRef: `SEDE-${sede.id}`,
+        });
+        return;
+      }
+
       setData((prev) => ({
         ...prev,
         sedes: prev.sedes.map((s) => (s.id === sede.id ? updated : s)),

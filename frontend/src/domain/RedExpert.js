@@ -6,7 +6,11 @@ export const RedExpert = {
     const errores = [];
     if (!datos.nombre?.trim()) errores.push('El nombre de la sede es obligatorio.');
     if (!datos.direccion?.trim()) errores.push('La dirección es obligatoria.');
-    if (!datos.contacto?.trim()) errores.push('Los datos de contacto son obligatorios.');
+    if (!datos.contacto?.trim()) {
+      errores.push('El correo electrónico es obligatorio.');
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(datos.contacto.trim())) {
+      errores.push('El correo electrónico no tiene un formato válido.');
+    }
     if (!datos.horarios?.trim()) errores.push('Los horarios de atención son obligatorios.');
 
     if (datos.nombre?.trim()) {
