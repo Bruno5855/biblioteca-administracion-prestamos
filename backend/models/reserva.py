@@ -7,7 +7,7 @@ from sqlalchemy import DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base
-from ..observer.isujeto import ISujeto
+from ..patrones.observer.isujeto import ISujeto
 
 if TYPE_CHECKING:
     from .libro import Libro
