@@ -64,7 +64,7 @@ export function SociosPage() {
               {editingId ? `Editar Socio #${editingId}` : 'Registrar Nuevo Socio'}
             </h2>
             <p className="card-subtitle">
-              Validación automática de DNI único y formato de correo.
+              Validación automática: DNI único, solo números y formato de correo.
             </p>
           </div>
         </div>
@@ -77,6 +77,9 @@ export function SociosPage() {
             <input
               type="text"
               placeholder="Ej. 35444222"
+              inputMode="numeric"
+              pattern="[0-9]+"
+              maxLength={20}
               value={form.dni}
               onChange={(e) => setForm({ ...form, dni: e.target.value })}
             />

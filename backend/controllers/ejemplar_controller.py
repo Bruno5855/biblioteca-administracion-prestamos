@@ -11,6 +11,7 @@ from ..dtos.libro_dto import LibroResponseDTO
 from ..repositories.ejemplar_repository import EjemplarRepository
 from ..repositories.libro_repository import LibroRepository
 from ..repositories.sede_repository import SedeRepository
+from ..services.reserva_service import build_reserva_service
 from ..services.ejemplar_service import EjemplarService
 
 router = APIRouter(prefix="/api/ejemplares", tags=["Ejemplares"])
@@ -21,6 +22,7 @@ def _get_service(session: Session) -> EjemplarService:
         EjemplarRepository(session),
         LibroRepository(session),
         SedeRepository(session),
+        build_reserva_service(session),
     )
 
 

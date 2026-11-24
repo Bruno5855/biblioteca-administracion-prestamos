@@ -89,6 +89,8 @@ export const DataAdapters = {
     return {
       id: Number(raw.id),
       vence_fecha: raw.vence_fecha,
+      socio_id: raw.socio_id != null ? Number(raw.socio_id) : null,
+      ejemplar_id: raw.ejemplar_id != null ? Number(raw.ejemplar_id) : null,
       fecha_devolucion: raw.fecha_devolucion ?? null,
       condicion_devolucion: raw.condicion_devolucion ?? null,
       observaciones_devolucion: raw.observaciones_devolucion ?? '',

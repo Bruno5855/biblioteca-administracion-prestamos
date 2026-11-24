@@ -75,32 +75,32 @@ export const bibliotecaService = {
         () => mockData.socios
       ),
       withFallback(
-        () => apiClient.get('/libros/').then((items) => items.map(DataAdapters.libro)),
+        () => apiClient.get('/libros').then((items) => items.map(DataAdapters.libro)),
         () => mockData.libros
       ),
       withFallback(
         () =>
           apiClient
-            .get('/ejemplares/')
+            .get('/ejemplares')
             .then((items) => items.map(DataAdapters.ejemplar)),
         () => mockData.ejemplares
       ),
       withFallback(
         () =>
-          apiClient.get('/reservas/').then((items) => items.map(DataAdapters.reserva)),
+          apiClient.get('/reservas').then((items) => items.map(DataAdapters.reserva)),
         () => mockData.reservas
       ),
       withFallback(
         () =>
           apiClient
-            .get('/solicitudes/')
+            .get('/solicitudes')
             .then((items) => items.map(DataAdapters.solicitudPrestamo)),
         () => mockData.solicitudes_prestamo
       ),
       withFallback(
         () =>
           apiClient
-            .get('/prestamos/')
+            .get('/prestamos/activos')
             .then((items) => items.map(DataAdapters.prestamo)),
         () => mockData.prestamos
       ),
@@ -210,10 +210,26 @@ export const bibliotecaService = {
     );
   },
 
+  async setSocioActivo(id, activo) {
+    if (!APP_CONFIG.USE_MOCK_DATA) {
+      const accion = activo ? 'alta' : 'baja';
+      const socio = await apiClient.patch(`/socios/${id}/${accion}`);
+      return DataAdapters.socio(socio);
+    }
+
+    const db = loadMockStore();
+    const socio = db.socios.find((item) => item.id === Number(id));
+    if (!socio) throw new Error(`No se encontró el socio ${id} en los datos mock.`);
+
+    socio.activo = activo;
+    saveMockStore(db);
+    return DataAdapters.socio(socio);
+  },
+
   // --- LIBROS ---
   async createLibro(payload) {
     return withFallback(
-      () => apiClient.post('/libros/', payload).then(DataAdapters.libro),
+      () => apiClient.post('/libros', payload).then(DataAdapters.libro),
       () => {
         const db = loadMockStore();
         const nuevo = DataAdapters.libro({
@@ -245,7 +261,7 @@ export const bibliotecaService = {
   // --- EJEMPLARES ---
   async createEjemplar(payload) {
     return withFallback(
-      () => apiClient.post('/ejemplares/', payload).then(DataAdapters.ejemplar),
+      () => apiClient.post('/ejemplares', payload).then(DataAdapters.ejemplar),
       () => {
         const db = loadMockStore();
         const nuevo = DataAdapters.ejemplar({
@@ -289,94 +305,99 @@ export const bibliotecaService = {
     generarRemito = false,
     numeroRemito = '',
   }) {
-    return withFallback(
-      () =>
-        apiClient.post('/prestamos/', {
-          tipo,
-          socio_id,
-          libro_id,
-          ejemplar_id,
-          origen_id,
-          retiro_id,
-          vence_fecha,
-          reserva_id,
-        }),
-      () => {
-        const db = loadMockStore();
-        const now = new Date().toISOString();
+    const crearEnMock = () => {
+      const db = loadMockStore();
+      const now = new Date().toISOString();
 
-        const solicitud = DataAdapters.solicitudPrestamo({
-          id: nextId(db.solicitudes_prestamo),
-          tipo,
-          estado: tipo === 'LOCAL' ? 'ENTREGADA' : 'APROBADA',
-          creada: now,
-          inicio_disponibilidad: tipo === 'LOCAL' ? now : null,
-          socio_id,
-          libro_id,
-          creador_id: APP_CONFIG.OPERADOR_ACTUAL.id,
-          ejemplar_id,
-          reserva_id,
-          origen_id,
-          retiro_id,
-        });
-        db.solicitudes_prestamo.unshift(solicitud);
+      const solicitud = DataAdapters.solicitudPrestamo({
+        id: nextId(db.solicitudes_prestamo),
+        tipo,
+        estado: tipo === 'LOCAL' ? 'ENTREGADA' : 'APROBADA',
+        creada: now,
+        inicio_disponibilidad: tipo === 'LOCAL' ? now : null,
+        socio_id,
+        libro_id,
+        creador_id: APP_CONFIG.OPERADOR_ACTUAL.id,
+        ejemplar_id,
+        reserva_id,
+        origen_id,
+        retiro_id,
+      });
+      db.solicitudes_prestamo.unshift(solicitud);
 
-        const prestamo = DataAdapters.prestamo({
-          id: nextId(db.prestamos),
-          vence_fecha,
-          fecha_devolucion: null,
-          condicion_devolucion: null,
-          observaciones_devolucion: '',
-          solicitud_id: solicitud.id,
-          responsable_entrega_id: APP_CONFIG.OPERADOR_ACTUAL.id,
-          responsable_devolucion_id: null,
-        });
-        db.prestamos.unshift(prestamo);
+      const prestamo = DataAdapters.prestamo({
+        id: nextId(db.prestamos),
+        vence_fecha,
+        socio_id,
+        ejemplar_id,
+        fecha_devolucion: null,
+        condicion_devolucion: null,
+        observaciones_devolucion: '',
+        solicitud_id: solicitud.id,
+        responsable_entrega_id: APP_CONFIG.OPERADOR_ACTUAL.id,
+        responsable_devolucion_id: null,
+      });
+      db.prestamos.unshift(prestamo);
 
-        // Marcar ejemplar como no disponible
-        db.ejemplares = db.ejemplares.map((e) =>
-          e.id === Number(ejemplar_id) ? { ...e, disponible: false } : e
+      // Marcar ejemplar como no disponible
+      db.ejemplares = db.ejemplares.map((e) =>
+        e.id === Number(ejemplar_id) ? { ...e, disponible: false } : e
+      );
+
+      // Si provenía de una reserva, marcarla como cumplida
+      if (reserva_id) {
+        db.reservas = db.reservas.map((r) =>
+          r.id === Number(reserva_id) ? { ...r, estado: 'CUMPLIDA' } : r
         );
-
-        // Si provenía de una reserva, marcarla como cumplida
-        if (reserva_id) {
-          db.reservas = db.reservas.map((r) =>
-            r.id === Number(reserva_id) ? { ...r, estado: 'CUMPLIDA' } : r
-          );
-        }
-
-        let remitoCreado = null;
-        if (tipo === 'INTERBIBLIOTECARIO' && generarRemito) {
-          const remId = nextId(db.remitos);
-          const num =
-            numeroRemito.trim() ||
-            `REM-${new Date().getFullYear()}-${String(remId).padStart(3, '0')}`;
-          remitoCreado = DataAdapters.remito({
-            id: remId,
-            numero: num,
-            origen_id,
-            destino_id: retiro_id,
-            creador_id: APP_CONFIG.OPERADOR_ACTUAL.id,
-            estado_actual: ESTADOS_REMITO.CREADO,
-            detalles: [{ id: Date.now(), remito_id: remId, solicitud_id: solicitud.id }],
-            cambios_estado: [
-              {
-                id: Date.now() + 1,
-                fecha_hora_inicio: now,
-                fecha_hora_fin: null,
-                remito_id: remId,
-                usuario_id: APP_CONFIG.OPERADOR_ACTUAL.id,
-                estado: ESTADOS_REMITO.CREADO,
-              },
-            ],
-          });
-          db.remitos.unshift(remitoCreado);
-        }
-
-        saveMockStore(db);
-        return { solicitud, prestamo, remitoCreado, db };
       }
-    );
+
+      let remitoCreado = null;
+      if (tipo === 'INTERBIBLIOTECARIO' && generarRemito) {
+        const remId = nextId(db.remitos);
+        const num =
+          numeroRemito.trim() ||
+          `REM-${new Date().getFullYear()}-${String(remId).padStart(3, '0')}`;
+        remitoCreado = DataAdapters.remito({
+          id: remId,
+          numero: num,
+          origen_id,
+          destino_id: retiro_id,
+          creador_id: APP_CONFIG.OPERADOR_ACTUAL.id,
+          estado_actual: ESTADOS_REMITO.CREADO,
+          detalles: [{ id: Date.now(), remito_id: remId, solicitud_id: solicitud.id }],
+          cambios_estado: [
+            {
+              id: Date.now() + 1,
+              fecha_hora_inicio: now,
+              fecha_hora_fin: null,
+              remito_id: remId,
+              usuario_id: APP_CONFIG.OPERADOR_ACTUAL.id,
+              estado: ESTADOS_REMITO.CREADO,
+            },
+          ],
+        });
+        db.remitos.unshift(remitoCreado);
+      }
+
+      saveMockStore(db);
+      return { solicitud, prestamo, remitoCreado, db };
+    };
+
+    if (APP_CONFIG.USE_MOCK_DATA) return crearEnMock();
+
+    return apiClient.post('/prestamos', {
+      tipo,
+      socio_id,
+      libro_id,
+      ejemplar_id,
+      origen_id,
+      retiro_id,
+      vence_fecha,
+      creador_id: APP_CONFIG.OPERADOR_ACTUAL.id,
+      reserva_id,
+      generarRemito,
+      numeroRemito,
+    });
   },
 
   // --- DEVOLUCIONES ---
@@ -429,7 +450,7 @@ export const bibliotecaService = {
   // --- RESERVAS ---
   async createReserva(payload) {
     return withFallback(
-      () => apiClient.post('/reservas/', payload).then(DataAdapters.reserva),
+      () => apiClient.post('/reservas', payload).then(DataAdapters.reserva),
       () => {
         const db = loadMockStore();
         const nueva = DataAdapters.reserva({

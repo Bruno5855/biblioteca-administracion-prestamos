@@ -4,15 +4,20 @@ from contextlib import asynccontextmanager
 import uvicorn
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import sessionmaker
 
 from .controllers.ejemplar_controller import router as ejemplar_router
 from .controllers.libro_controller import router as libro_router
+from .controllers.prestamo_controller import router as prestamo_router
 from .controllers.remito_controller import router as remito_router
+from .controllers.reserva_controller import router as reserva_router
 from .controllers.sede_controller import router as sede_router
 from .controllers.socio_controller import router as socio_router
+from .controllers.solicitud_prestamo_controller import router as solicitud_prestamo_router
 from .database import inicializar_base_de_datos
 from .services.exceptions import ConflictError
+from .services.reserva_service import build_reserva_service
 
 
 def _exception_response(error: Exception, status_code: int) -> JSONResponse:
@@ -31,12 +36,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         expire_on_commit=False,
     )
     try:
+        with app.state.session_factory() as session:
+            build_reserva_service(session).regularize_expired_reservations()
         yield
     finally:
         engine.dispose()
 
 
 app = FastAPI(title="Gestión de biblioteca", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.exception_handler(ConflictError)
@@ -65,9 +80,12 @@ def handle_validation_error(
 
 app.include_router(ejemplar_router)
 app.include_router(libro_router)
+app.include_router(prestamo_router)
 app.include_router(remito_router)
+app.include_router(reserva_router)
 app.include_router(sede_router)
 app.include_router(socio_router)
+app.include_router(solicitud_prestamo_router)
 
 
 if __name__ == "__main__":

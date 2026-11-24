@@ -3,7 +3,7 @@ from pathlib import Path
 import sqlite3
 
 from fastapi import Request
-from sqlalchemy import URL, Connection, Engine, create_engine, event
+from sqlalchemy import URL, Connection, Engine, create_engine, event, inspect
 from sqlalchemy.orm import Session, sessionmaker
 
 from .models import Base
@@ -29,11 +29,43 @@ def inicializar_base_de_datos(
     event.listen(engine, "connect", _habilitar_claves_foraneas)
 
     Base.metadata.create_all(engine)
+    _migrar_reservas(engine)
+    _migrar_prestamos(engine)
     script = DATA_SQL_PATH.read_text(encoding="utf-8")
     with engine.begin() as connection:
         _ejecutar_script(connection, script)
 
     return engine
+
+
+def _migrar_reservas(engine: Engine) -> None:
+    columnas = {
+        columna["name"]
+        for columna in inspect(engine).get_columns("reservas")
+    }
+    with engine.begin() as connection:
+        if "ejemplar_id" not in columnas:
+            connection.exec_driver_sql(
+                "ALTER TABLE reservas "
+                "ADD COLUMN ejemplar_id INTEGER REFERENCES ejemplares(id)"
+            )
+        if "fecha_limite_retiro" not in columnas:
+            connection.exec_driver_sql(
+                "ALTER TABLE reservas ADD COLUMN fecha_limite_retiro DATETIME"
+            )
+
+
+def _migrar_prestamos(engine: Engine) -> None:
+    columnas = {
+        columna["name"]
+        for columna in inspect(engine).get_columns("prestamos")
+    }
+    with engine.begin() as connection:
+        if "observacion_devolucion" not in columnas:
+            connection.exec_driver_sql(
+                "ALTER TABLE prestamos "
+                "ADD COLUMN observacion_devolucion VARCHAR(500)"
+            )
 
 
 def _ejecutar_script(connection: Connection, script: str) -> None:

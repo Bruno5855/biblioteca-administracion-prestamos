@@ -2,6 +2,7 @@ from .base import Base
 from .cambio_estado_remito import CambioEstadoRemito
 from .detalle_remito import DetalleRemito
 from .ejemplar import Ejemplar
+from .inhabilitacion import Inhabilitacion
 from .libro import Libro
 from .prestamo import Prestamo
 from .remito import Remito
@@ -16,6 +17,7 @@ __all__ = [
     "CambioEstadoRemito",
     "DetalleRemito",
     "Ejemplar",
+    "Inhabilitacion",
     "Libro",
     "Prestamo",
     "Remito",

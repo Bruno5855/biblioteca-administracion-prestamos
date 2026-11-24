@@ -2,18 +2,30 @@ import React, { useState } from 'react';
 import { ArrowLeftRight, AlertCircle } from 'lucide-react';
 import { useBibliotecaController } from '../controllers/BibliotecaContext';
 import { PrestamoExpert } from '../domain/PrestamoExpert';
-import { APP_CONFIG } from '../config/appConfig';
 import { StatusBadge } from '../components/Common/StatusBadge';
 import { FormErrors } from '../components/Common/FormErrors';
 
-function defaultDueDate(tipo) {
-  const days =
-    tipo === 'INTERBIBLIOTECARIO'
-      ? APP_CONFIG.DIAS_PRESTAMO_INTERBIBLIOTECARIO
-      : APP_CONFIG.DIAS_PRESTAMO_LOCAL;
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+const DIAS_VENCIMIENTO_PRESTAMO = 14;
+
+function fechaVencimientoDesde(fecha) {
+  const d = new Date(fecha);
+  d.setDate(d.getDate() + DIAS_VENCIMIENTO_PRESTAMO);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function normalizarIsbn(isbn) {
+  return String(isbn || '').replace(/[\s-]/g, '').toLowerCase();
+}
+
+function ejemplarDisponibleEnSede(ejemplar, sedeId) {
+  return (
+    ejemplar.activo &&
+    ejemplar.disponible &&
+    ejemplar.sede_actual_id === Number(sedeId)
+  );
 }
 
 export function PrestamosPage({ prefillEjemplarId = null }) {
@@ -22,33 +34,59 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
   const initialEj = prefillEjemplarId
     ? data.ejemplares.find((e) => e.id === prefillEjemplarId)
     : null;
+  const initialOrigenId = initialEj
+    ? String(initialEj.sede_actual_id ?? initialEj.sede_propietaria_id)
+    : '1';
+  const initialLibro = initialEj
+    ? maps.libroById.get(initialEj.libro_id)
+    : null;
+  const initialEjemplarId =
+    initialEj && ejemplarDisponibleEnSede(initialEj, initialOrigenId)
+      ? String(initialEj.id)
+      : '';
 
   const [form, setForm] = useState({
     tipo: 'INTERBIBLIOTECARIO',
     socio_id: '',
-    origen_id: initialEj ? String(initialEj.sede_actual_id ?? initialEj.sede_propietaria_id) : '1',
+    origen_id: initialOrigenId,
     retiro_id: '2',
-    ejemplar_id: initialEj ? String(initialEj.id) : '',
-    vence_fecha: defaultDueDate('INTERBIBLIOTECARIO'),
+    isbn: initialLibro?.isbn || '',
+    ejemplar_id: initialEjemplarId,
     generarRemito: true,
     numeroRemito: '',
   });
   const [errores, setErrores] = useState([]);
   const [soloActivos, setSoloActivos] = useState(false);
 
+  const libroSeleccionado = data.libros.find(
+    (libro) =>
+      libro.activo &&
+      normalizarIsbn(libro.isbn) === normalizarIsbn(form.isbn)
+  );
+  const ejemplaresDisponibles = libroSeleccionado
+    ? data.ejemplares.filter(
+        (ejemplar) =>
+          ejemplar.libro_id === libroSeleccionado.id &&
+          ejemplarDisponibleEnSede(ejemplar, form.origen_id)
+      )
+    : [];
+
   const handleTipoChange = (nuevoTipo) => {
     setForm((prev) => ({
       ...prev,
       tipo: nuevoTipo,
       retiro_id: nuevoTipo === 'LOCAL' ? prev.origen_id : prev.retiro_id,
-      vence_fecha: defaultDueDate(nuevoTipo),
       generarRemito: nuevoTipo === 'INTERBIBLIOTECARIO',
     }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const res = await registrarPrestamo(form);
+    const formConfirmado = {
+      ...form,
+      vence_fecha: fechaVencimientoDesde(new Date()),
+    };
+    const res = await registrarPrestamo(formConfirmado);
     if (!res.ok) {
       setErrores(res.errores);
       return;
@@ -56,6 +94,7 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
     setErrores([]);
     setForm((prev) => ({
       ...prev,
+      isbn: '',
       ejemplar_id: '',
       numeroRemito: '',
     }));
@@ -120,6 +159,7 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
                   setForm({
                     ...form,
                     origen_id: e.target.value,
+                    ejemplar_id: '',
                     retiro_id:
                       form.tipo === 'LOCAL' ? e.target.value : form.retiro_id,
                   })
@@ -153,38 +193,65 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
           </div>
 
           <div className="form-field">
-            <label>Ejemplar Físico *</label>
+            <label htmlFor="prestamo-isbn">Buscar libro por ISBN *</label>
+            <input
+              id="prestamo-isbn"
+              type="search"
+              list="prestamo-isbn-libros"
+              placeholder="Ingresar ISBN"
+              value={form.isbn}
+              onChange={(e) =>
+                setForm({ ...form, isbn: e.target.value, ejemplar_id: '' })
+              }
+            />
+            <datalist id="prestamo-isbn-libros">
+              {data.libros
+                .filter((libro) => libro.activo && libro.isbn)
+                .map((libro) => (
+                  <option key={libro.id} value={libro.isbn}>
+                    {libro.titulo}
+                  </option>
+                ))}
+            </datalist>
+            {libroSeleccionado && (
+              <span className="muted">
+                Libro: {libroSeleccionado.titulo}
+              </span>
+            )}
+            {form.isbn.trim() && !libroSeleccionado && (
+              <span className="muted">No se encontró un libro con ese ISBN.</span>
+            )}
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="prestamo-ejemplar">Ejemplar disponible *</label>
             <select
+              id="prestamo-ejemplar"
               value={form.ejemplar_id}
+              disabled={!libroSeleccionado}
               onChange={(e) => setForm({ ...form, ejemplar_id: e.target.value })}
             >
               <option value="">-- Seleccionar ejemplar --</option>
-              {data.ejemplares.map((ej) => {
-                const libro = maps.libroById.get(ej.libro_id);
-                const sedeUbic = maps.sedeById.get(
-                  ej.sede_actual_id ?? ej.sede_propietaria_id
-                );
-                return (
-                  <option key={ej.id} value={ej.id}>
-                    [{ej.codigo}] {libro?.titulo} — Sede:{' '}
-                    {ej.sede_actual_id ? sedeUbic?.nombre : 'En Tránsito'} —{' '}
-                    {ej.disponible ? 'Disponible' : 'NO DISP.'}
-                  </option>
-                );
-              })}
+              {ejemplaresDisponibles.map((ej) => (
+                <option key={ej.id} value={ej.id}>
+                  [{ej.codigo}] {libroSeleccionado.titulo}
+                </option>
+              ))}
             </select>
             <span className="muted">
-              Nota: Solo se aprobarán ejemplares disponibles ubicados en la sede de origen.
+              {!libroSeleccionado
+                ? 'Ingresá el ISBN para buscar un libro.'
+                : ejemplaresDisponibles.length === 0
+                ? 'No hay ejemplares disponibles de este libro en la sede de origen.'
+                : 'Solo se muestran ejemplares disponibles del libro buscado.'}
             </span>
           </div>
 
           <div className="form-field">
-            <label>Fecha de Vencimiento *</label>
-            <input
-              type="date"
-              value={form.vence_fecha}
-              onChange={(e) => setForm({ ...form, vence_fecha: e.target.value })}
-            />
+            <label>Fecha de Vencimiento</label>
+            <span className="muted">
+              Se calculará automáticamente a 14 días desde la confirmación del préstamo.
+            </span>
           </div>
 
           {form.tipo === 'INTERBIBLIOTECARIO' && (
@@ -267,11 +334,14 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
             <tbody>
               {prestamosListado.map((p) => {
                 const sol = maps.solicitudById.get(p.solicitud_id);
-                const libro = sol ? maps.libroById.get(sol.libro_id) : null;
-                const ej = sol?.ejemplar_id
-                  ? maps.ejemplarById.get(sol.ejemplar_id)
+                const ejemplarId = sol?.ejemplar_id ?? p.ejemplar_id;
+                const ej = ejemplarId
+                  ? maps.ejemplarById.get(ejemplarId)
                   : null;
-                const socio = sol ? maps.socioById.get(sol.socio_id) : null;
+                const libroId = sol?.libro_id ?? ej?.libro_id;
+                const libro = libroId ? maps.libroById.get(libroId) : null;
+                const socioId = sol?.socio_id ?? p.socio_id;
+                const socio = socioId ? maps.socioById.get(socioId) : null;
                 const origen = sol ? maps.sedeById.get(sol.origen_id) : null;
                 const retiro = sol ? maps.sedeById.get(sol.retiro_id) : null;
                 const estado = PrestamoExpert.obtenerEstadoPrestamo(p);
@@ -294,7 +364,9 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
                     </td>
                     <td>
                       <strong>{libro?.titulo}</strong>
-                      <div className="muted">Ejemplar: {ej?.codigo || '—'}</div>
+                      <div className="muted">
+                        Ejemplar: {ej?.codigo || (ejemplarId ? `#${ejemplarId}` : '—')}
+                      </div>
                     </td>
                     <td>
                       {socio ? `${socio.nombre} ${socio.apellido}` : '—'}

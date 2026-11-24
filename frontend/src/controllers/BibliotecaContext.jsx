@@ -187,9 +187,23 @@ export function BibliotecaProvider({ children }) {
   );
 
   const toggleSocioActivo = useCallback(async (socio) => {
-    const updated = await bibliotecaService.updateSocio(socio.id, {
-      activo: !socio.activo,
-    });
+    let updated;
+    try {
+      updated = await bibliotecaService.setSocioActivo(
+        socio.id,
+        !socio.activo
+      );
+    } catch (error) {
+      bibliotecaEventBus.notify({
+        type: DOMAIN_EVENTS.SISTEMA_INFO,
+        severity: 'error',
+        title: 'No se pudo actualizar el socio',
+        message: error.message,
+        entityRef: `SOCIO-${socio.id}`,
+      });
+      return;
+    }
+
     setData((prev) => ({
       ...prev,
       socios: prev.socios.map((s) => (s.id === socio.id ? updated : s)),
@@ -314,18 +328,30 @@ export function BibliotecaProvider({ children }) {
         }
       }
 
-      const result = await bibliotecaService.createSolicitudYPrestamo({
-        tipo: form.tipo,
-        socio_id: socio.id,
-        libro_id: ejemplar.libro_id,
-        ejemplar_id: ejemplar.id,
-        origen_id: sedeOrigen.id,
-        retiro_id: sedeRetiro.id,
-        vence_fecha: form.vence_fecha,
-        reserva_id: form.reserva_id || null,
-        generarRemito: Boolean(form.generarRemito),
-        numeroRemito: form.numeroRemito || '',
-      });
+      let result;
+      try {
+        result = await bibliotecaService.createSolicitudYPrestamo({
+          tipo: form.tipo,
+          socio_id: socio.id,
+          libro_id: ejemplar.libro_id,
+          ejemplar_id: ejemplar.id,
+          origen_id: sedeOrigen.id,
+          retiro_id: sedeRetiro.id,
+          vence_fecha: form.vence_fecha,
+          reserva_id: form.reserva_id || null,
+          generarRemito: Boolean(form.generarRemito),
+          numeroRemito: form.numeroRemito || '',
+        });
+      } catch (error) {
+        return {
+          ok: false,
+          errores: [
+            error instanceof Error
+              ? error.message
+              : 'No se pudo registrar el préstamo.',
+          ],
+        };
+      }
 
       if (result.db) {
         setData(result.db);

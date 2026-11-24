@@ -5,6 +5,11 @@ import { CONDICIONES_EJEMPLAR } from '../domain/CatalogoExpert';
 import { StatusBadge } from '../components/Common/StatusBadge';
 import { FormErrors } from '../components/Common/FormErrors';
 
+const EDICIONES_DISPONIBLES = Array.from(
+  { length: 10 },
+  (_, index) => `${index + 1}a`
+);
+
 const EMPTY_LIBRO = {
   isbn: '',
   titulo: '',
@@ -135,14 +140,26 @@ export function CatalogoPage() {
                 </div>
                 <div className="form-field">
                   <label>Edición *</label>
-                  <input
-                    type="text"
-                    placeholder="1ª Edición"
+                  <select
+                    required
                     value={libroForm.edicion}
                     onChange={(e) =>
                       setLibroForm({ ...libroForm, edicion: e.target.value })
                     }
-                  />
+                  >
+                    <option value="">-- Seleccionar edición --</option>
+                    {libroForm.edicion &&
+                      !EDICIONES_DISPONIBLES.includes(libroForm.edicion) && (
+                        <option value={libroForm.edicion}>
+                          Valor guardado: {libroForm.edicion}
+                        </option>
+                      )}
+                    {EDICIONES_DISPONIBLES.map((edicion, index) => (
+                      <option key={edicion} value={edicion}>
+                        {index + 1}ª Edición
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 

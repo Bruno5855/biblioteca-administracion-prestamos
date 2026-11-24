@@ -28,7 +28,11 @@ export const RedExpert = {
 
   validarSocio(datos, sociosExistentes, editingId = null) {
     const errores = [];
-    if (!datos.dni?.trim()) errores.push('El DNI es obligatorio.');
+    if (!datos.dni?.trim()) {
+      errores.push('El DNI es obligatorio.');
+    } else if (!/^[0-9]+$/.test(datos.dni.trim())) {
+      errores.push('El DNI debe contener solo números.');
+    }
     if (!datos.nombre?.trim()) errores.push('El nombre es obligatorio.');
     if (!datos.apellido?.trim()) errores.push('El apellido es obligatorio.');
     if (!datos.correo?.trim()) {

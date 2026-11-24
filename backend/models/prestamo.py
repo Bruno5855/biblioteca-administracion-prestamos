@@ -20,6 +20,7 @@ class Prestamo(Base):
     vence_fecha: Mapped[date] = mapped_column(Date, nullable=False)
     fecha_devolucion: Mapped[datetime | None] = mapped_column(DateTime)
     condicion_devolucion: Mapped[str | None] = mapped_column(String(100))
+    observacion_devolucion: Mapped[str | None] = mapped_column(String(500))
     solicitud_id: Mapped[int] = mapped_column(
         ForeignKey("solicitudes_prestamo.id"), unique=True, nullable=False
     )
