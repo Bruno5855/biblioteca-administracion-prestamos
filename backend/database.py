@@ -30,6 +30,7 @@ def inicializar_base_de_datos(
 
     Base.metadata.create_all(engine)
     _migrar_reservas(engine)
+    _migrar_prestamos(engine)
     script = DATA_SQL_PATH.read_text(encoding="utf-8")
     with engine.begin() as connection:
         _ejecutar_script(connection, script)
@@ -51,6 +52,19 @@ def _migrar_reservas(engine: Engine) -> None:
         if "fecha_limite_retiro" not in columnas:
             connection.exec_driver_sql(
                 "ALTER TABLE reservas ADD COLUMN fecha_limite_retiro DATETIME"
+            )
+
+
+def _migrar_prestamos(engine: Engine) -> None:
+    columnas = {
+        columna["name"]
+        for columna in inspect(engine).get_columns("prestamos")
+    }
+    with engine.begin() as connection:
+        if "observacion_devolucion" not in columnas:
+            connection.exec_driver_sql(
+                "ALTER TABLE prestamos "
+                "ADD COLUMN observacion_devolucion VARCHAR(500)"
             )
 
 

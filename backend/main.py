@@ -4,10 +4,12 @@ from contextlib import asynccontextmanager
 import uvicorn
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import sessionmaker
 
 from .controllers.ejemplar_controller import router as ejemplar_router
 from .controllers.libro_controller import router as libro_router
+from .controllers.prestamo_controller import router as prestamo_router
 from .controllers.remito_controller import router as remito_router
 from .controllers.reserva_controller import router as reserva_router
 from .controllers.sede_controller import router as sede_router
@@ -43,6 +45,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Gestión de biblioteca", lifespan=lifespan)
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 @app.exception_handler(ConflictError)
 def handle_conflict(
@@ -70,6 +80,7 @@ def handle_validation_error(
 
 app.include_router(ejemplar_router)
 app.include_router(libro_router)
+app.include_router(prestamo_router)
 app.include_router(remito_router)
 app.include_router(reserva_router)
 app.include_router(sede_router)
