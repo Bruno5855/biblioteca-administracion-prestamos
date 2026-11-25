@@ -54,7 +54,14 @@ export const RedExpert = {
     return { valido: errores.length === 0, errores };
   },
 
-  validarReserva({ socio, libro, sedeRetiro, reservasExistentes }) {
+  validarReserva({
+    socio,
+    libro,
+    sedeRetiro,
+    reservasExistentes,
+    solicitudesExistentes = [],
+    prestamosExistentes = [],
+  }) {
     const errores = [];
 
     if (!socio) {
@@ -82,13 +89,25 @@ export const RedExpert = {
     if (socio && libro) {
       const yaActiva = reservasExistentes.some(
         (r) =>
-          r.estado === 'ACTIVA' &&
+          ['ACTIVA', 'LISTA'].includes(r.estado) &&
           r.socio_id === socio.id &&
           r.libro_id === libro.id
       );
       if (yaActiva) {
         errores.push(
-          `El socio "${socio.nombre} ${socio.apellido}" ya posee una reserva ACTIVA para "${libro.titulo}".`
+          `El socio "${socio.nombre} ${socio.apellido}" ya posee una reserva activa o lista para "${libro.titulo}".`
+        );
+      }
+
+      const solicitudAbierta = solicitudesExistentes.some(
+        (s) =>
+          s.socio_id === socio.id &&
+          s.libro_id === libro.id &&
+          !['CANCELADA', 'ENTREGADA', 'DEVUELTA'].includes(s.estado)
+      );
+      if (solicitudAbierta) {
+        errores.push(
+          `El socio ya tiene una solicitud abierta para "${libro.titulo}".`
         );
       }
     }

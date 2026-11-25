@@ -68,11 +68,20 @@ class ReservaService(BaseService[Reserva]):
             raise ConflictError(
                 "El socio tiene préstamos vencidos y no puede reservar"
             )
-        if (
-            self.repository.count_operations(datos.socio_id)
-            >= self.MAX_OPERACIONES
+        if self.repository.has_open_reservation_for_isbn(
+            datos.socio_id,
+            datos.libro_id,
         ):
-            raise ConflictError("El socio alcanzó el cupo de operaciones")
+            raise ConflictError(
+                "El socio ya tiene una reserva activa o lista para este libro"
+            )
+        if self.repository.has_open_operation_for_isbn(
+            datos.socio_id,
+            datos.libro_id,
+        ):
+            raise ConflictError(
+                "El socio ya tiene una operación abierta para este libro"
+            )
 
         disponible = self.ejemplar_repository.find_available_for_reservation(
             datos.libro_id,
@@ -145,7 +154,27 @@ class ReservaService(BaseService[Reserva]):
                     (
                         reserva,
                         reserva.socio.correo,
-                    "La reserva fue cancelada porque el socio no está habilitado",
+                        "La reserva fue cancelada porque el socio no está habilitado",
+                    )
+                )
+                continue
+
+            if self.repository.has_open_operation_for_isbn(
+                reserva.socio_id,
+                reserva.libro_id,
+            ) or self.repository.has_open_reservation_for_isbn(
+                reserva.socio_id,
+                reserva.libro_id,
+                exclude_id=reserva.id,
+            ):
+                reserva.estado = "CANCELADA"
+                self.session.flush()
+                self._notificaciones_pendientes.append(
+                    (
+                        reserva,
+                        reserva.socio.correo,
+                        "La reserva fue cancelada por tener otra operación abierta "
+                        "para el mismo libro",
                     )
                 )
                 continue
@@ -226,6 +255,20 @@ class ReservaService(BaseService[Reserva]):
             self._commit()
             raise ConflictError(
                 "El socio ya no está habilitado para retirar la reserva"
+            )
+
+        if self.repository.count_operations(reserva.socio_id) >= self.MAX_OPERACIONES:
+            raise ConflictError(
+                "El socio tiene tres operaciones activas y debe liberar cupo "
+                "antes de retirar la reserva"
+            )
+
+        if self.repository.has_open_operation_for_isbn(
+            reserva.socio_id,
+            reserva.libro_id,
+        ):
+            raise ConflictError(
+                "El socio ya tiene otra operación abierta para este libro"
             )
 
         ejemplar = (

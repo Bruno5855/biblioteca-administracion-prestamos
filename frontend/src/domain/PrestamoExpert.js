@@ -120,9 +120,15 @@ export const PrestamoExpert = {
       }
     }
 
-    if (!venceFecha) {
+    if (tipo === 'INTERBIBLIOTECARIO' && sedeOrigen && sedeRetiro && sedeOrigen.id === sedeRetiro.id) {
+      errores.push(
+        'La sede de origen y retiro deben ser diferentes para una solicitud interbibliotecaria.'
+      );
+    }
+
+    if (tipo === 'LOCAL' && !venceFecha) {
       errores.push('Debe indicar una fecha de vencimiento.');
-    } else {
+    } else if (venceFecha) {
       const hoy = new Date();
       hoy.setHours(0, 0, 0, 0);
       const vence = new Date(`${venceFecha}T00:00:00`);

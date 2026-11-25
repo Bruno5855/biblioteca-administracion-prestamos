@@ -3,6 +3,7 @@ import { BibliotecaProvider } from './controllers/BibliotecaContext';
 import { Sidebar } from './components/Layout/Sidebar';
 import { Topbar } from './components/Layout/Topbar';
 import { ToastContainer } from './components/Feedback/ToastContainer';
+import { useBibliotecaController } from './controllers/BibliotecaContext';
 
 import { DashboardPage } from './pages/DashboardPage';
 import { SedesPage } from './pages/SedesPage';
@@ -16,6 +17,7 @@ import { DevolucionesPage } from './pages/DevolucionesPage';
 import { ReportesPage } from './pages/ReportesPage';
 
 function AppShell() {
+  const { loadError, reloadData } = useBibliotecaController();
   const [activeView, setActiveView] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [prefillEjemplarId, setPrefillEjemplarId] = useState(null);
@@ -81,7 +83,21 @@ function AppShell() {
           activeView={activeView}
           onOpenSidebar={() => setSidebarOpen(true)}
         />
-        <main className="page-content">{renderPage()}</main>
+        <main className="page-content">
+          {loadError && (
+            <div className="alert-box error" role="alert">
+              <span>No se pudieron cargar los datos: {loadError}</span>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => reloadData().catch(() => {})}
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
+          {renderPage()}
+        </main>
       </div>
 
       <ToastContainer />

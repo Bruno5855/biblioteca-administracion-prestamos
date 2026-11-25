@@ -11,7 +11,6 @@ import {
   RotateCcw,
   BarChart3,
   Library,
-  Database,
   Globe,
 } from 'lucide-react';
 import { APP_CONFIG } from '../../config/appConfig';
@@ -104,11 +103,11 @@ export function Sidebar({ activeView, onSelectView, isOpen, onClose }) {
         </nav>
 
         <div className="sidebar-footer">
-          <div className={`mode-pill ${APP_CONFIG.USE_MOCK_DATA ? 'mock' : 'api'}`}>
-            {APP_CONFIG.USE_MOCK_DATA ? <Database size={13} /> : <Globe size={13} />}
-            {APP_CONFIG.USE_MOCK_DATA ? 'Modo Mock / Fallback' : 'Modo API REST'}
+          <div className="mode-pill api">
+            <Globe size={13} />
+            Modo API REST
           </div>
-          <div>Operador: {APP_CONFIG.OPERADOR_ACTUAL.nombre_usuario}</div>
+          <div>Operador: #{APP_CONFIG.OPERADOR_ID}</div>
         </div>
       </aside>
     </>

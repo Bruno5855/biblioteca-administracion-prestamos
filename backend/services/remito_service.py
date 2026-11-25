@@ -1,15 +1,19 @@
 from collections.abc import Callable
+from datetime import datetime
+
+from sqlalchemy.exc import SQLAlchemyError
 
 from ..dtos.remito_actualizacion_dto import RemitoActualizacionDTO
 from ..dtos.remito_alta_dto import RemitoAltaDTO
 from ..dtos.remito_dto import DetalleRemitoAltaDTO, RemitoDTO
-from ..models import DetalleRemito, Remito, Usuario
+from ..models import DetalleRemito, Remito, SolicitudPrestamo, Usuario
 from ..repositories.detalle_remito_repository import DetalleRemitoRepository
 from ..repositories.remito_repository import RemitoRepository
 from ..repositories.sede_repository import SedeRepository
 from ..repositories.solicitud_prestamo_repository import SolicitudPrestamoRepository
 from ..repositories.usuario_repository import UsuarioRepository
 from .exceptions import ConflictError
+from .reserva_service import ReservaService
 
 Transition = Callable[[Remito, Usuario], None]
 
@@ -22,32 +26,60 @@ class RemitoService:
         usuario_repository: UsuarioRepository,
         detalle_repository: DetalleRemitoRepository,
         solicitud_repository: SolicitudPrestamoRepository,
+        reserva_service: ReservaService | None = None,
     ) -> None:
         self.remito_repository = remito_repository
         self.sede_repository = sede_repository
         self.usuario_repository = usuario_repository
         self.detalle_repository = detalle_repository
         self.solicitud_repository = solicitud_repository
+        self.reserva_service = reserva_service
 
     def create(self, datos: RemitoAltaDTO) -> RemitoDTO:
         numero = datos.numero
         if self.remito_repository.get_by_numero(numero) is not None:
             raise ConflictError("Ya existe un remito con ese número")
 
-        origen = self.sede_repository.get_by_id(datos.origen_id)
+        origen = self.sede_repository.get_active_by_id(datos.origen_id)
         if origen is None:
-            raise LookupError("No existe la sede de origen")
+            raise LookupError("No existe una sede de origen activa")
 
-        destino = self.sede_repository.get_by_id(datos.destino_id)
+        destino = self.sede_repository.get_active_by_id(datos.destino_id)
         if destino is None:
-            raise LookupError("No existe la sede de destino")
+            raise LookupError("No existe una sede de destino activa")
+        if origen.id == destino.id:
+            raise ConflictError("El origen y destino del remito deben ser distintos")
+        if not datos.solicitud_ids:
+            raise ValueError("Debe asociar al menos una solicitud al remito")
+        if len(set(datos.solicitud_ids)) != len(datos.solicitud_ids):
+            raise ValueError("No se puede incluir dos veces la misma solicitud")
 
         creador = self.usuario_repository.get_by_id(datos.creador_id)
-        if creador is None:
-            raise LookupError("No existe el usuario creador")
+        if creador is None or not creador.activo:
+            raise LookupError("No existe un usuario creador activo")
+
+        solicitudes = []
+        for solicitud_id in datos.solicitud_ids:
+            solicitud = self.solicitud_repository.get_by_id(solicitud_id)
+            if solicitud is None:
+                raise LookupError(f"No existe la solicitud {solicitud_id}")
+            if self._es_remito_retorno(solicitud, origen.id, destino.id):
+                self._validar_solicitud_retorno(solicitud, origen.id, destino.id)
+            else:
+                self._validar_solicitud_pendiente(solicitud, origen.id, destino.id)
+            solicitudes.append(solicitud)
 
         remito = Remito(numero, origen, destino, creador)
-        return self._to_dto(self.remito_repository.create(remito))
+        remito.detalles = [
+            DetalleRemito(solicitud=solicitud)
+            for solicitud in solicitudes
+        ]
+        try:
+            created = self.remito_repository.create(remito)
+        except SQLAlchemyError:
+            self.remito_repository.session.rollback()
+            raise
+        return self._to_dto(created)
 
     def get_all(self) -> list[RemitoDTO]:
         return [
@@ -77,23 +109,22 @@ class RemitoService:
         solicitud = self.solicitud_repository.get_by_id(datos.solicitud_id)
         if solicitud is None:
             raise LookupError("No existe la solicitud")
-        if solicitud.estado.upper() not in {"APROBADA", "LISTA"}:
-            raise ConflictError(
-                "La solicitud debe estar aprobada o lista para retiro"
-            )
-        if solicitud.ejemplar is None or not solicitud.ejemplar.activo:
-            raise ConflictError("La solicitud debe tener un ejemplar activo asignado")
-        if (
-            solicitud.origen_id != remito.origen_id
-            or solicitud.retiro_id != remito.destino_id
+        if self._es_remito_retorno(
+            solicitud,
+            remito.origen_id,
+            remito.destino_id,
         ):
-            raise ConflictError(
-                "El origen y destino de la solicitud deben coincidir con el remito"
+            self._validar_solicitud_retorno(
+                solicitud,
+                remito.origen_id,
+                remito.destino_id,
             )
-        if solicitud.ejemplar.sede_actual_id != remito.origen_id:
-            raise ConflictError("El ejemplar no se encuentra en la sede de origen")
-        if self.detalle_repository.exists_by_solicitud_id(solicitud.id):
-            raise ConflictError("La solicitud ya está asignada a un remito")
+        else:
+            self._validar_solicitud_pendiente(
+                solicitud,
+                remito.origen_id,
+                remito.destino_id,
+            )
 
         solicitud.ejemplar.disponible = False
         remito.detalles.append(DetalleRemito(solicitud=solicitud))
@@ -202,27 +233,144 @@ class RemitoService:
         self._update_contents_for_state(remito)
         return self._to_dto(self.remito_repository.update(remito))
 
-    @staticmethod
-    def _update_contents_for_state(remito: Remito) -> None:
+    def _validar_solicitud_pendiente(
+        self,
+        solicitud: SolicitudPrestamo,
+        origen_id: int,
+        destino_id: int,
+    ) -> None:
+        if solicitud.tipo.upper() != "INTERBIBLIOTECARIO":
+            raise ConflictError(
+                "Solo se pueden agregar solicitudes interbibliotecarias a un remito"
+            )
+        if solicitud.estado.upper() != "PENDIENTE_TRASLADO":
+            raise ConflictError(
+                "La solicitud no está pendiente de traslado"
+            )
+        if solicitud.prestamo is not None:
+            raise ConflictError(
+                "No se puede trasladar una solicitud que ya tiene un préstamo"
+            )
+        if (
+            solicitud.origen_id != origen_id
+            or solicitud.retiro_id != destino_id
+        ):
+            raise ConflictError(
+                "El origen y destino de la solicitud deben coincidir con el remito"
+            )
+        ejemplar = solicitud.ejemplar
+        if ejemplar is None or not ejemplar.activo:
+            raise ConflictError(
+                "La solicitud debe tener un ejemplar activo asignado"
+            )
+        if ejemplar.sede_actual_id != origen_id:
+            raise ConflictError("El ejemplar no se encuentra en la sede de origen")
+        if ejemplar.disponible:
+            raise ConflictError(
+                "El ejemplar asignado a la solicitud ya no está reservado para traslado"
+            )
+        if self.detalle_repository.exists_by_route(
+            solicitud.id,
+            origen_id,
+            destino_id,
+        ):
+            raise ConflictError("La solicitud ya está asignada a un remito")
+
+    def _es_remito_retorno(
+        self,
+        solicitud: SolicitudPrestamo,
+        origen_id: int,
+        destino_id: int,
+    ) -> bool:
+        ejemplar = solicitud.ejemplar
+        return (
+            solicitud.tipo.upper() == "INTERBIBLIOTECARIO"
+            and solicitud.estado.upper() == "DEVUELTA"
+            and solicitud.prestamo is not None
+            and solicitud.prestamo.fecha_devolucion is not None
+            and solicitud.retiro_id == origen_id
+            and ejemplar is not None
+            and ejemplar.sede_propietaria_id == destino_id
+        )
+
+    def _validar_solicitud_retorno(
+        self,
+        solicitud: SolicitudPrestamo,
+        origen_id: int,
+        destino_id: int,
+    ) -> None:
+        if solicitud.tipo.upper() != "INTERBIBLIOTECARIO":
+            raise ConflictError(
+                "Solo se pueden generar remitos de retorno para préstamos interbibliotecarios"
+            )
+        if solicitud.estado.upper() != "DEVUELTA":
+            raise ConflictError(
+                "La solicitud debe tener una devolución registrada"
+            )
+        if solicitud.prestamo is None or solicitud.prestamo.fecha_devolucion is None:
+            raise ConflictError(
+                "La solicitud no tiene un préstamo cerrado"
+            )
+        ejemplar = solicitud.ejemplar
+        if (
+            ejemplar is None
+            or not ejemplar.activo
+            or ejemplar.condicion.upper() == "DAÑADO"
+        ):
+            raise ConflictError(
+                "El ejemplar debe estar activo y apto para retornar"
+            )
+        if solicitud.retiro_id != origen_id:
+            raise ConflictError(
+                "El remito de retorno debe iniciar en la sede de devolución"
+            )
+        if ejemplar.sede_propietaria_id != destino_id:
+            raise ConflictError(
+                "El remito de retorno debe finalizar en la sede propietaria"
+            )
+        if self.detalle_repository.exists_by_route(
+            solicitud.id,
+            origen_id,
+            destino_id,
+        ):
+            raise ConflictError("La solicitud ya tiene un remito de retorno")
+
+    def _update_contents_for_state(self, remito: Remito) -> None:
         for detalle in remito.detalles:
             solicitud = detalle.solicitud
             ejemplar = solicitud.ejemplar
             if ejemplar is None:
                 raise ConflictError("El detalle del remito no tiene un ejemplar asignado")
 
+            es_retorno = self._es_remito_retorno(
+                solicitud,
+                remito.origen_id,
+                remito.destino_id,
+            )
             if remito.estado_actual == "Empaquetado":
                 ejemplar.disponible = False
             elif remito.estado_actual == "EnTransito":
                 ejemplar.sede_actual_id = None
                 ejemplar.disponible = False
+                if not es_retorno:
+                    solicitud.estado = "EN_TRANSITO"
             elif remito.estado_actual == "Recibido":
                 ejemplar.sede_actual_id = remito.destino_id
                 ejemplar.disponible = False
-                solicitud.estado = "LISTA"
+                if es_retorno:
+                    ejemplar.disponible = ejemplar.condicion.upper() != "DAÑADO"
+                    if ejemplar.disponible and self.reserva_service is not None:
+                        self.reserva_service.assign_available_copy(ejemplar)
+                else:
+                    solicitud.estado = "LISTA"
+                    solicitud.inicio_disponibilidad = datetime.now()
             elif remito.estado_actual == "Cancelado":
                 ejemplar.sede_actual_id = remito.origen_id
-                ejemplar.disponible = True
-                solicitud.estado = "CANCELADA"
+                if es_retorno:
+                    ejemplar.disponible = False
+                else:
+                    ejemplar.disponible = True
+                    solicitud.estado = "CANCELADA"
 
     @staticmethod
     def _to_dto(remito: Remito) -> RemitoDTO:
@@ -233,6 +381,11 @@ class RemitoService:
             destino_id=remito.destino_id,
             creador_id=remito.creador_id,
             estado_actual=remito.estado_actual,
+            tipo=(
+                "RETORNO"
+                if remito.numero.upper().startswith("RET-")
+                else "IDA"
+            ),
             detalles=[
                 {
                     "solicitud_id": detalle.solicitud_id,

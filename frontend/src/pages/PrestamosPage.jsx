@@ -29,7 +29,13 @@ function ejemplarDisponibleEnSede(ejemplar, sedeId) {
 }
 
 export function PrestamosPage({ prefillEjemplarId = null }) {
-  const { data, maps, registrarPrestamo } = useBibliotecaController();
+  const {
+    data,
+    maps,
+    registrarPrestamo,
+    registrarSolicitudInterbibliotecaria,
+    entregarSolicitudInterbibliotecaria,
+  } = useBibliotecaController();
 
   const initialEj = prefillEjemplarId
     ? data.ejemplares.find((e) => e.id === prefillEjemplarId)
@@ -52,10 +58,10 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
     retiro_id: '2',
     isbn: initialLibro?.isbn || '',
     ejemplar_id: initialEjemplarId,
-    generarRemito: true,
-    numeroRemito: '',
   });
   const [errores, setErrores] = useState([]);
+  const [erroresEntrega, setErroresEntrega] = useState([]);
+  const [entregandoId, setEntregandoId] = useState(null);
   const [soloActivos, setSoloActivos] = useState(false);
 
   const libroSeleccionado = data.libros.find(
@@ -76,17 +82,18 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
       ...prev,
       tipo: nuevoTipo,
       retiro_id: nuevoTipo === 'LOCAL' ? prev.origen_id : prev.retiro_id,
-      generarRemito: nuevoTipo === 'INTERBIBLIOTECARIO',
     }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const formConfirmado = {
-      ...form,
-      vence_fecha: fechaVencimientoDesde(new Date()),
-    };
-    const res = await registrarPrestamo(formConfirmado);
+    const res =
+      form.tipo === 'LOCAL'
+        ? await registrarPrestamo({
+            ...form,
+            vence_fecha: fechaVencimientoDesde(new Date()),
+          })
+        : await registrarSolicitudInterbibliotecaria(form);
     if (!res.ok) {
       setErrores(res.errores);
       return;
@@ -96,13 +103,29 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
       ...prev,
       isbn: '',
       ejemplar_id: '',
-      numeroRemito: '',
     }));
   };
 
+  const handleEntregarSolicitud = async (solicitud) => {
+    setEntregandoId(solicitud.id);
+    setErroresEntrega([]);
+    const result = await entregarSolicitudInterbibliotecaria(solicitud);
+    setEntregandoId(null);
+    if (!result.ok) setErroresEntrega(result.errores);
+  };
+
+  const solicitudesInterbibliotecarias = data.solicitudes_prestamo.filter(
+    (solicitud) =>
+      solicitud.tipo === 'INTERBIBLIOTECARIO' &&
+      !['ENTREGADA', 'CANCELADA'].includes(solicitud.estado)
+  );
   const prestamosListado = data.prestamos.filter((p) =>
     soloActivos ? !p.fecha_devolucion : true
   );
+  const mostrarRuta = prestamosListado.some((p) => {
+    const solicitud = maps.solicitudById.get(p.solicitud_id);
+    return solicitud?.tipo === 'INTERBIBLIOTECARIO';
+  });
 
   return (
     <div className="grid-split">
@@ -110,10 +133,15 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
         <div className="card-header">
           <div>
             <h2 className="card-title">
-              <ArrowLeftRight size={18} /> Registrar Solicitud de Préstamo
+              <ArrowLeftRight size={18} />{' '}
+              {form.tipo === 'LOCAL'
+                ? 'Registrar Préstamo Local'
+                : 'Solicitar Préstamo Interbibliotecario'}
             </h2>
             <p className="card-subtitle">
-              Valida disponibilidad, socio habilitado, sede activa y pertenencia del ejemplar.
+              {form.tipo === 'LOCAL'
+                ? 'El préstamo se registra al confirmar, con vencimiento automático a 14 días.'
+                : 'Registra la solicitud para trasladar un ejemplar de otra sede; el préstamo se crea al entregarlo.'}
             </p>
           </div>
         </div>
@@ -247,56 +275,112 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
             </span>
           </div>
 
-          <div className="form-field">
-            <label>Fecha de Vencimiento</label>
-            <span className="muted">
-              Se calculará automáticamente a 14 días desde la confirmación del préstamo.
-            </span>
-          </div>
-
-          {form.tipo === 'INTERBIBLIOTECARIO' && (
-            <div
-              style={{
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                padding: 12,
-                borderRadius: 8,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 10,
-              }}
-            >
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={form.generarRemito}
-                  onChange={(e) =>
-                    setForm({ ...form, generarRemito: e.target.checked })
-                  }
-                />
-                <strong>Generar remito logístico automáticamente</strong>
-              </label>
-              {form.generarRemito && (
-                <div className="form-field">
-                  <label>Número de Remito (opcional, se autogenera si queda vacío)</label>
-                  <input
-                    type="text"
-                    placeholder="Ej. REM-2026-010"
-                    value={form.numeroRemito}
-                    onChange={(e) =>
-                      setForm({ ...form, numeroRemito: e.target.value })
-                    }
-                  />
-                </div>
-              )}
+          {form.tipo === 'LOCAL' && (
+            <div className="form-field">
+              <label>Fecha de Vencimiento</label>
+              <span className="muted">
+                Se calculará automáticamente a 14 días desde la confirmación.
+              </span>
             </div>
           )}
 
           <button type="submit" className="btn btn-primary">
-            Confirmar Solicitud y Préstamo
+            {form.tipo === 'LOCAL'
+              ? 'Confirmar Préstamo'
+              : 'Registrar Solicitud Interbibliotecaria'}
           </button>
         </form>
       </section>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <section className="card">
+          <div className="card-header">
+            <div>
+              <h2 className="card-title">
+                Solicitudes interbibliotecarias ({solicitudesInterbibliotecarias.length})
+              </h2>
+              <p className="card-subtitle">
+                El préstamo se crea al entregar una solicitud recibida, dentro de las 24 horas.
+              </p>
+            </div>
+          </div>
+          <FormErrors errores={erroresEntrega} />
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Solicitud</th>
+                  <th>Libro / Ejemplar</th>
+                  <th>Socio</th>
+                  <th>Estado</th>
+                  <th>Retiro disponible</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {solicitudesInterbibliotecarias.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="empty-state">
+                      No hay solicitudes interbibliotecarias pendientes.
+                    </td>
+                  </tr>
+                ) : solicitudesInterbibliotecarias.map((solicitud) => {
+                  const libro = maps.libroById.get(solicitud.libro_id);
+                  const ejemplar = maps.ejemplarById.get(solicitud.ejemplar_id);
+                  const socio = maps.socioById.get(solicitud.socio_id);
+                  const limite = solicitud.inicio_disponibilidad
+                    ? new Date(solicitud.inicio_disponibilidad).getTime() +
+                      24 * 60 * 60 * 1000
+                    : null;
+                  const vencida = limite !== null && Date.now() >= limite;
+                  const horasRestantes =
+                    limite !== null && !vencida
+                      ? Math.ceil((limite - Date.now()) / (60 * 60 * 1000))
+                      : null;
+
+                  return (
+                    <tr key={solicitud.id}>
+                      <td>#{solicitud.id}</td>
+                      <td>
+                        <strong>{libro?.titulo || 'Libro'}</strong>
+                        <div className="muted">
+                          Ejemplar: {ejemplar?.codigo || '—'}
+                        </div>
+                      </td>
+                      <td>
+                        {socio
+                          ? `${socio.nombre} ${socio.apellido}`
+                          : `Socio #${solicitud.socio_id}`}
+                      </td>
+                      <td><StatusBadge status={solicitud.estado} /></td>
+                      <td>
+                        {solicitud.estado === 'LISTA'
+                          ? vencida
+                            ? 'Plazo vencido'
+                            : `${horasRestantes} h restantes`
+                          : '—'}
+                      </td>
+                      <td>
+                        {solicitud.estado === 'LISTA' && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-primary"
+                            disabled={vencida || entregandoId === solicitud.id}
+                            onClick={() => handleEntregarSolicitud(solicitud)}
+                          >
+                            {entregandoId === solicitud.id
+                              ? 'Entregando…'
+                              : 'Entregar ejemplar'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
       <section className="card">
         <div className="card-header">
@@ -326,7 +410,7 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
                 <th>Tipo</th>
                 <th>Libro / Ejemplar</th>
                 <th>Socio</th>
-                <th>Ruta (Origen → Retiro)</th>
+                {mostrarRuta && <th>Ruta (Origen → Retiro)</th>}
                 <th>Vencimiento</th>
                 <th>Estado</th>
               </tr>
@@ -344,6 +428,10 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
                 const socio = socioId ? maps.socioById.get(socioId) : null;
                 const origen = sol ? maps.sedeById.get(sol.origen_id) : null;
                 const retiro = sol ? maps.sedeById.get(sol.retiro_id) : null;
+                const tipo =
+                  sol?.tipo === 'DOMICILIO'
+                    ? 'LOCAL'
+                    : sol?.tipo || 'LOCAL';
                 const estado = PrestamoExpert.obtenerEstadoPrestamo(p);
                 const dias = PrestamoExpert.diasAtraso(p);
 
@@ -360,7 +448,7 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
                   >
                     <td>#{p.id}</td>
                     <td>
-                      <StatusBadge status={sol?.tipo || 'LOCAL'} />
+                      <StatusBadge status={tipo} />
                     </td>
                     <td>
                       <strong>{libro?.titulo}</strong>
@@ -372,9 +460,13 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
                       {socio ? `${socio.nombre} ${socio.apellido}` : '—'}
                       <div className="muted">DNI {socio?.dni}</div>
                     </td>
-                    <td className="muted">
-                      {origen?.nombre} → {retiro?.nombre}
-                    </td>
+                    {mostrarRuta && (
+                      <td className="muted">
+                        {tipo === 'INTERBIBLIOTECARIO'
+                          ? `${origen?.nombre || '—'} → ${retiro?.nombre || '—'}`
+                          : '—'}
+                      </td>
+                    )}
                     <td>
                       <div>{p.vence_fecha}</div>
                       {dias > 0 && !p.fecha_devolucion && (
@@ -403,6 +495,7 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
           </table>
         </div>
       </section>
+      </div>
     </div>
   );
 }

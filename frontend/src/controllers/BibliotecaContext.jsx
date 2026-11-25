@@ -8,6 +8,10 @@ import { RemitoExpert } from '../domain/RemitoExpert';
 
 const BibliotecaContext = createContext(null);
 
+function operationError(error, defaultMessage) {
+  return error instanceof Error ? error.message : defaultMessage;
+}
+
 /**
  * GRASP Controller centralizado de la aplicación.
  * Coordina las acciones de usuario de los 9 módulos, invoca a los Expertos en la Información
@@ -16,7 +20,6 @@ const BibliotecaContext = createContext(null);
  */
 export function BibliotecaProvider({ children }) {
   const [data, setData] = useState({
-    usuarios: [],
     sedes: [],
     socios: [],
     libros: [],
@@ -27,9 +30,11 @@ export function BibliotecaProvider({ children }) {
     remitos: [],
   });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const reloadData = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const loaded = await bibliotecaService.loadAllData();
       setData(loaded);
@@ -49,13 +54,20 @@ export function BibliotecaProvider({ children }) {
           payload: { cantidad: vencidos.length },
         });
       }
+    } catch (error) {
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudieron cargar los datos del backend.'
+      );
+      throw error;
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    reloadData();
+    reloadData().catch(() => {});
   }, [reloadData]);
 
   // --- Mapas de acceso rápido ---
@@ -65,14 +77,12 @@ export function BibliotecaProvider({ children }) {
     const libroById = new Map(data.libros.map((l) => [l.id, l]));
     const ejemplarById = new Map(data.ejemplares.map((e) => [e.id, e]));
     const solicitudById = new Map(data.solicitudes_prestamo.map((s) => [s.id, s]));
-    const usuarioById = new Map(data.usuarios.map((u) => [u.id, u]));
     return {
       sedeById,
       socioById,
       libroById,
       ejemplarById,
       solicitudById,
-      usuarioById,
     };
   }, [data]);
 
@@ -84,29 +94,36 @@ export function BibliotecaProvider({ children }) {
         return { ok: false, errores: validacion.errores };
       }
 
-      if (editingId) {
-        const updated = await bibliotecaService.updateSede(editingId, form);
-        setData((prev) => ({
-          ...prev,
-          sedes: prev.sedes.map((s) => (s.id === editingId ? updated : s)),
-        }));
-        bibliotecaEventBus.notify({
-          type: DOMAIN_EVENTS.SEDE_ESTADO_CAMBIADO,
-          severity: 'info',
-          title: 'Sede actualizada',
-          message: `Se actualizaron los datos de "${updated.nombre}".`,
-          entityRef: `SEDE-${updated.id}`,
-        });
-      } else {
-        const created = await bibliotecaService.createSede(form);
-        setData((prev) => ({ ...prev, sedes: [...prev.sedes, created] }));
-        bibliotecaEventBus.notify({
-          type: DOMAIN_EVENTS.SEDE_ESTADO_CAMBIADO,
-          severity: 'success',
-          title: 'Nueva sede incorporada',
-          message: `"${created.nombre}" se agregó a la red de bibliotecas.`,
-          entityRef: `SEDE-${created.id}`,
-        });
+      try {
+        if (editingId) {
+          const updated = await bibliotecaService.updateSede(editingId, form);
+          setData((prev) => ({
+            ...prev,
+            sedes: prev.sedes.map((s) => (s.id === editingId ? updated : s)),
+          }));
+          bibliotecaEventBus.notify({
+            type: DOMAIN_EVENTS.SEDE_ESTADO_CAMBIADO,
+            severity: 'info',
+            title: 'Sede actualizada',
+            message: `Se actualizaron los datos de "${updated.nombre}".`,
+            entityRef: `SEDE-${updated.id}`,
+          });
+        } else {
+          const created = await bibliotecaService.createSede(form);
+          setData((prev) => ({ ...prev, sedes: [...prev.sedes, created] }));
+          bibliotecaEventBus.notify({
+            type: DOMAIN_EVENTS.SEDE_ESTADO_CAMBIADO,
+            severity: 'success',
+            title: 'Nueva sede incorporada',
+            message: `"${created.nombre}" se agregó a la red de bibliotecas.`,
+            entityRef: `SEDE-${created.id}`,
+          });
+        }
+      } catch (error) {
+        return {
+          ok: false,
+          errores: [operationError(error, 'No se pudo guardar la sede.')],
+        };
       }
       return { ok: true, errores: [] };
     },
@@ -157,29 +174,36 @@ export function BibliotecaProvider({ children }) {
         return { ok: false, errores: validacion.errores };
       }
 
-      if (editingId) {
-        const updated = await bibliotecaService.updateSocio(editingId, form);
-        setData((prev) => ({
-          ...prev,
-          socios: prev.socios.map((s) => (s.id === editingId ? updated : s)),
-        }));
-        bibliotecaEventBus.notify({
-          type: DOMAIN_EVENTS.SOCIO_ESTADO_CAMBIADO,
-          severity: 'info',
-          title: 'Socio actualizado',
-          message: `Datos actualizados para ${updated.nombre} ${updated.apellido} (DNI ${updated.dni}).`,
-          entityRef: `SOCIO-${updated.id}`,
-        });
-      } else {
-        const created = await bibliotecaService.createSocio(form);
-        setData((prev) => ({ ...prev, socios: [created, ...prev.socios] }));
-        bibliotecaEventBus.notify({
-          type: DOMAIN_EVENTS.SOCIO_ESTADO_CAMBIADO,
-          severity: 'success',
-          title: 'Socio registrado',
-          message: `${created.nombre} ${created.apellido} (DNI ${created.dni}) habilitado en la red.`,
-          entityRef: `SOCIO-${created.id}`,
-        });
+      try {
+        if (editingId) {
+          const updated = await bibliotecaService.updateSocio(editingId, form);
+          setData((prev) => ({
+            ...prev,
+            socios: prev.socios.map((s) => (s.id === editingId ? updated : s)),
+          }));
+          bibliotecaEventBus.notify({
+            type: DOMAIN_EVENTS.SOCIO_ESTADO_CAMBIADO,
+            severity: 'info',
+            title: 'Socio actualizado',
+            message: `Datos actualizados para ${updated.nombre} ${updated.apellido} (DNI ${updated.dni}).`,
+            entityRef: `SOCIO-${updated.id}`,
+          });
+        } else {
+          const created = await bibliotecaService.createSocio(form);
+          setData((prev) => ({ ...prev, socios: [created, ...prev.socios] }));
+          bibliotecaEventBus.notify({
+            type: DOMAIN_EVENTS.SOCIO_ESTADO_CAMBIADO,
+            severity: 'success',
+            title: 'Socio registrado',
+            message: `${created.nombre} ${created.apellido} (DNI ${created.dni}) habilitado en la red.`,
+            entityRef: `SOCIO-${created.id}`,
+          });
+        }
+      } catch (error) {
+        return {
+          ok: false,
+          errores: [operationError(error, 'No se pudo guardar el socio.')],
+        };
       }
       return { ok: true, errores: [] };
     },
@@ -227,15 +251,22 @@ export function BibliotecaProvider({ children }) {
         return { ok: false, errores: validacion.errores };
       }
 
-      if (editingId) {
-        const updated = await bibliotecaService.updateLibro(editingId, form);
-        setData((prev) => ({
-          ...prev,
-          libros: prev.libros.map((l) => (l.id === editingId ? updated : l)),
-        }));
-      } else {
-        const created = await bibliotecaService.createLibro(form);
-        setData((prev) => ({ ...prev, libros: [created, ...prev.libros] }));
+      try {
+        if (editingId) {
+          const updated = await bibliotecaService.updateLibro(editingId, form);
+          setData((prev) => ({
+            ...prev,
+            libros: prev.libros.map((l) => (l.id === editingId ? updated : l)),
+          }));
+        } else {
+          const created = await bibliotecaService.createLibro(form);
+          setData((prev) => ({ ...prev, libros: [created, ...prev.libros] }));
+        }
+      } catch (error) {
+        return {
+          ok: false,
+          errores: [operationError(error, 'No se pudo guardar el libro.')],
+        };
       }
       bibliotecaEventBus.notify({
         type: DOMAIN_EVENTS.SISTEMA_INFO,
@@ -260,33 +291,40 @@ export function BibliotecaProvider({ children }) {
         return { ok: false, errores: validacion.errores };
       }
 
-      if (editingId) {
-        const updated = await bibliotecaService.updateEjemplar(editingId, form);
-        setData((prev) => ({
-          ...prev,
-          ejemplares: prev.ejemplares.map((e) => (e.id === editingId ? updated : e)),
-        }));
-        bibliotecaEventBus.notify({
-          type: DOMAIN_EVENTS.EJEMPLAR_DISPONIBILIDAD_CAMBIADA,
-          severity: 'info',
-          title: 'Ejemplar actualizado',
-          message: `Ejemplar ${updated.codigo} actualizado (${
-            updated.disponible ? 'Disponible' : 'No disponible'
-          }).`,
-          entityRef: updated.codigo,
-        });
-      } else {
-        const created = await bibliotecaService.createEjemplar(form);
-        setData((prev) => ({ ...prev, ejemplares: [created, ...prev.ejemplares] }));
-        bibliotecaEventBus.notify({
-          type: DOMAIN_EVENTS.EJEMPLAR_DISPONIBILIDAD_CAMBIADA,
-          severity: 'success',
-          title: 'Nuevo ejemplar físico registrado',
-          message: `Código ${created.codigo} incorporado a ${
-            maps.sedeById.get(created.sede_propietaria_id)?.nombre || 'Sede'
-          }.`,
-          entityRef: created.codigo,
-        });
+      try {
+        if (editingId) {
+          const updated = await bibliotecaService.updateEjemplar(editingId, form);
+          setData((prev) => ({
+            ...prev,
+            ejemplares: prev.ejemplares.map((e) => (e.id === editingId ? updated : e)),
+          }));
+          bibliotecaEventBus.notify({
+            type: DOMAIN_EVENTS.EJEMPLAR_DISPONIBILIDAD_CAMBIADA,
+            severity: 'info',
+            title: 'Ejemplar actualizado',
+            message: `Ejemplar ${updated.codigo} actualizado (${
+              updated.disponible ? 'Disponible' : 'No disponible'
+            }).`,
+            entityRef: updated.codigo,
+          });
+        } else {
+          const created = await bibliotecaService.createEjemplar(form);
+          setData((prev) => ({ ...prev, ejemplares: [created, ...prev.ejemplares] }));
+          bibliotecaEventBus.notify({
+            type: DOMAIN_EVENTS.EJEMPLAR_DISPONIBILIDAD_CAMBIADA,
+            severity: 'success',
+            title: 'Nuevo ejemplar físico registrado',
+            message: `Código ${created.codigo} incorporado a ${
+              maps.sedeById.get(created.sede_propietaria_id)?.nombre || 'Sede'
+            }.`,
+            entityRef: created.codigo,
+          });
+        }
+      } catch (error) {
+        return {
+          ok: false,
+          errores: [operationError(error, 'No se pudo guardar el ejemplar.')],
+        };
       }
       return { ok: true, errores: [] };
     },
@@ -296,6 +334,14 @@ export function BibliotecaProvider({ children }) {
   // --- MÓDULO 4: SOLICITUDES Y PRÉSTAMOS ---
   const registrarPrestamo = useCallback(
     async (form) => {
+      if (form.tipo !== 'LOCAL') {
+        return {
+          ok: false,
+          errores: [
+            'Las solicitudes interbibliotecarias se registran sin crear un préstamo.',
+          ],
+        };
+      }
       const socio = maps.socioById.get(Number(form.socio_id));
       const ejemplar = maps.ejemplarById.get(Number(form.ejemplar_id));
       const sedeOrigen = maps.sedeById.get(Number(form.origen_id));
@@ -316,18 +362,6 @@ export function BibliotecaProvider({ children }) {
         return { ok: false, errores: validacion.errores };
       }
 
-      if (form.tipo === 'INTERBIBLIOTECARIO' && form.generarRemito && form.numeroRemito?.trim()) {
-        const dupRem = data.remitos.some(
-          (r) => r.numero.toLowerCase() === form.numeroRemito.trim().toLowerCase()
-        );
-        if (dupRem) {
-          return {
-            ok: false,
-            errores: [`Ya existe un remito con el número "${form.numeroRemito.trim()}".`],
-          };
-        }
-      }
-
       let result;
       try {
         result = await bibliotecaService.createSolicitudYPrestamo({
@@ -339,8 +373,6 @@ export function BibliotecaProvider({ children }) {
           retiro_id: sedeRetiro.id,
           vence_fecha: form.vence_fecha,
           reserva_id: form.reserva_id || null,
-          generarRemito: Boolean(form.generarRemito),
-          numeroRemito: form.numeroRemito || '',
         });
       } catch (error) {
         return {
@@ -364,7 +396,7 @@ export function BibliotecaProvider({ children }) {
       bibliotecaEventBus.notify({
         type: DOMAIN_EVENTS.PRESTAMO_CREADO,
         severity: 'success',
-        title: `Préstamo ${form.tipo === 'LOCAL' ? 'Local' : 'Interbibliotecario'} registrado`,
+        title: 'Préstamo local registrado',
         message: `"${libro?.titulo}" (${ejemplar.codigo}) asignado a ${socio.nombre} ${socio.apellido}. Vence: ${form.vence_fecha}.`,
         entityRef: `PREST-${result.prestamo.id}`,
       });
@@ -377,59 +409,193 @@ export function BibliotecaProvider({ children }) {
         entityRef: ejemplar.codigo,
       });
 
-      if (result.remitoCreado) {
-        bibliotecaEventBus.notify({
-          type: DOMAIN_EVENTS.REMITO_CREADO,
-          severity: 'info',
-          title: `Remito ${result.remitoCreado.numero} generado`,
-          message: `Envío interbibliotecario creado: ${sedeOrigen.nombre} → ${sedeRetiro.nombre}.`,
-          entityRef: result.remitoCreado.numero,
-        });
-      }
-
       return { ok: true, errores: [] };
     },
-    [data.remitos, maps, reloadData]
+    [maps, reloadData]
+  );
+
+  const registrarSolicitudInterbibliotecaria = useCallback(
+    async (form) => {
+      const socio = maps.socioById.get(Number(form.socio_id));
+      const ejemplar = maps.ejemplarById.get(Number(form.ejemplar_id));
+      const sedeOrigen = maps.sedeById.get(Number(form.origen_id));
+      const sedeRetiro = maps.sedeById.get(Number(form.retiro_id));
+
+      const validacion = PrestamoExpert.validarSolicitudPrestamo({
+        tipo: 'INTERBIBLIOTECARIO',
+        socio,
+        ejemplar,
+        sedeOrigen,
+        sedeRetiro,
+        venceFecha: null,
+      });
+      if (!validacion.valido) {
+        return { ok: false, errores: validacion.errores };
+      }
+
+      let solicitud;
+      try {
+        solicitud = await bibliotecaService.createSolicitudInterbibliotecaria({
+          socio_id: socio.id,
+          ejemplar_id: ejemplar.id,
+          retiro_id: sedeRetiro.id,
+        });
+      } catch (error) {
+        return {
+          ok: false,
+          errores: [
+            error instanceof Error
+              ? error.message
+              : 'No se pudo registrar la solicitud interbibliotecaria.',
+          ],
+        };
+      }
+
+      if (solicitud.db) setData(solicitud.db);
+      else await reloadData();
+
+      bibliotecaEventBus.notify({
+        type: DOMAIN_EVENTS.SISTEMA_INFO,
+        severity: 'success',
+        title: `Solicitud interbibliotecaria #${solicitud.id} registrada`,
+        message: `El ejemplar ${ejemplar.codigo} debe trasladarse desde ${sedeOrigen.nombre} hasta ${sedeRetiro.nombre}.`,
+        entityRef: `SOL-${solicitud.id}`,
+      });
+      return { ok: true, errores: [] };
+    },
+    [maps, reloadData]
+  );
+
+  const entregarSolicitudInterbibliotecaria = useCallback(
+    async (solicitud) => {
+      try {
+        const prestamo =
+          await bibliotecaService.entregarSolicitudInterbibliotecaria(
+            solicitud.id
+          );
+        if (prestamo.db) setData(prestamo.db);
+        else await reloadData();
+
+        bibliotecaEventBus.notify({
+          type: DOMAIN_EVENTS.PRESTAMO_CREADO,
+          severity: 'success',
+          title: `Préstamo #${prestamo.id} entregado`,
+          message: `Solicitud #${solicitud.id} entregada. Vence: ${prestamo.vence_fecha}.`,
+          entityRef: `PREST-${prestamo.id}`,
+        });
+        return { ok: true, errores: [] };
+      } catch (error) {
+        return {
+          ok: false,
+          errores: [
+            error instanceof Error
+              ? error.message
+              : 'No se pudo entregar el ejemplar.',
+          ],
+        };
+      }
+    },
+    [reloadData]
   );
 
   // --- MÓDULO 5: REMITOS ---
   const crearRemito = useCallback(
-    async ({ numero, origen_id, destino_id, solicitud_ids }) => {
-      const origenSede = maps.sedeById.get(Number(origen_id));
-      const destinoSede = maps.sedeById.get(Number(destino_id));
+    async ({ numero, solicitud_ids }) => {
+      const solicitudIds = (solicitud_ids || []).map(Number);
+      if (solicitudIds.length === 0) {
+        return {
+          ok: false,
+          errores: ['Debe asociar al menos una solicitud interbibliotecaria al remito.'],
+        };
+      }
+
+      const solicitudes = solicitudIds.map((id) =>
+        maps.solicitudById.get(id)
+      );
+      if (solicitudes.some((solicitud) => !solicitud)) {
+        return {
+          ok: false,
+          errores: ['Una o más solicitudes seleccionadas ya no están disponibles.'],
+        };
+      }
+
+      const primeraSolicitud = solicitudes[0];
+      const mismaRuta = solicitudes.every(
+        (solicitud) =>
+          solicitud.tipo === 'INTERBIBLIOTECARIO' &&
+          solicitud.estado === 'PENDIENTE_TRASLADO' &&
+          solicitud.origen_id === primeraSolicitud.origen_id &&
+          solicitud.retiro_id === primeraSolicitud.retiro_id
+      );
+      if (!mismaRuta) {
+        return {
+          ok: false,
+          errores: [
+            'Todas las solicitudes del remito deben estar pendientes y compartir la misma ruta.',
+          ],
+        };
+      }
+
+      const yaAsignada = solicitudIds.some((solicitudId) =>
+        data.remitos.some((remito) =>
+          remito.detalles.some(
+            (detalle) => detalle.solicitud_id === solicitudId
+          )
+        )
+      );
+      if (yaAsignada) {
+        return {
+          ok: false,
+          errores: ['Una solicitud seleccionada ya pertenece a otro remito.'],
+        };
+      }
+
+      const origenSede = maps.sedeById.get(primeraSolicitud.origen_id);
+      const destinoSede = maps.sedeById.get(primeraSolicitud.retiro_id);
 
       const validacion = RemitoExpert.validarCreacionRemito({
         numero,
         origenSede,
         destinoSede,
         remitosExistentes: data.remitos,
-        solicitudesSeleccionadas: solicitud_ids,
+        solicitudesSeleccionadas: solicitudIds,
       });
 
       if (!validacion.valido) {
         return { ok: false, errores: validacion.errores };
       }
 
-      const result = await bibliotecaService.createRemito({
-        numero,
-        origen_id: origenSede.id,
-        destino_id: destinoSede.id,
-        solicitud_ids,
-      });
+      let result;
+      try {
+        result = await bibliotecaService.createRemito({
+          numero,
+          origen_id: origenSede.id,
+          destino_id: destinoSede.id,
+          solicitud_ids: solicitudIds,
+        });
+      } catch (error) {
+        return {
+          ok: false,
+          errores: [
+            error instanceof Error ? error.message : 'No se pudo crear el remito.',
+          ],
+        };
+      }
 
       if (result.db) setData(result.db);
+      else await reloadData();
 
       bibliotecaEventBus.notify({
         type: DOMAIN_EVENTS.REMITO_CREADO,
         severity: 'success',
         title: `Remito ${result.remito.numero} creado`,
-        message: `Ruta ${origenSede.nombre} → ${destinoSede.nombre} con ${solicitud_ids.length} solicitud(es).`,
+        message: `Ruta ${origenSede.nombre} → ${destinoSede.nombre} con ${solicitudIds.length} solicitud(es).`,
         entityRef: result.remito.numero,
       });
 
       return { ok: true, errores: [] };
     },
-    [data.remitos, maps.sedeById]
+    [data.remitos, maps.sedeById, maps.solicitudById, reloadData]
   );
 
   const transicionarRemito = useCallback(
@@ -463,11 +629,25 @@ export function BibliotecaProvider({ children }) {
         };
       }
 
-      const result = await bibliotecaService.transitionRemito(
-        remito.id,
-        siguienteEstado
-      );
+      let result;
+      try {
+        result = await bibliotecaService.transitionRemito(remito.id, accion);
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'No se pudo actualizar el estado del remito.';
+        bibliotecaEventBus.notify({
+          type: DOMAIN_EVENTS.SISTEMA_INFO,
+          severity: 'error',
+          title: 'No se pudo cambiar el remito',
+          message,
+          entityRef: remito.numero,
+        });
+        return { ok: false, errores: [message] };
+      }
       if (result.db) setData(result.db);
+      else await reloadData();
 
       bibliotecaEventBus.notify({
         type: DOMAIN_EVENTS.REMITO_ESTADO_CAMBIADO,
@@ -491,7 +671,7 @@ export function BibliotecaProvider({ children }) {
 
       return { ok: true, errores: [] };
     },
-    [maps.sedeById]
+    [maps.sedeById, reloadData]
   );
 
   // --- MÓDULO 7: RESERVAS ---
@@ -506,19 +686,33 @@ export function BibliotecaProvider({ children }) {
         libro,
         sedeRetiro,
         reservasExistentes: data.reservas,
+        solicitudesExistentes: data.solicitudes_prestamo,
       });
 
       if (!validacion.valido) {
         return { ok: false, errores: validacion.errores };
       }
 
-      const created = await bibliotecaService.createReserva({
-        socio_id: socio.id,
-        libro_id: libro.id,
-        sede_retiro_id: sedeRetiro.id,
-      });
+      let created;
+      try {
+        created = await bibliotecaService.createReserva({
+          socio_id: socio.id,
+          libro_id: libro.id,
+          sede_retiro_id: sedeRetiro.id,
+        });
+      } catch (error) {
+        return {
+          ok: false,
+          errores: [
+            error instanceof Error
+              ? error.message
+              : 'No se pudo registrar la reserva.',
+          ],
+        };
+      }
 
-      setData((prev) => ({ ...prev, reservas: [created, ...prev.reservas] }));
+      if (created.db) setData(created.db);
+      else await reloadData();
 
       bibliotecaEventBus.notify({
         type: DOMAIN_EVENTS.RESERVA_ACTUALIZADA,
@@ -530,52 +724,63 @@ export function BibliotecaProvider({ children }) {
 
       return { ok: true, errores: [] };
     },
-    [data.reservas, maps]
+    [data.reservas, data.solicitudes_prestamo, maps, reloadData]
   );
 
-  const actualizarEstadoReserva = useCallback(
-    async (reserva, nuevoEstado) => {
-      if (nuevoEstado === 'CUMPLIDA') {
-        const sedeRetiro = maps.sedeById.get(reserva.sede_retiro_id);
-        const socio = maps.socioById.get(reserva.socio_id);
-        if (!sedeRetiro?.activa) {
-          return {
-            ok: false,
-            errores: [
-              `Bloqueado: La sede de retiro "${sedeRetiro?.nombre}" está dada de baja.`,
-            ],
-          };
-        }
-        if (!socio?.activo) {
-          return {
-            ok: false,
-            errores: ['Bloqueado: El socio se encuentra inhabilitado.'],
-          };
-        }
+  const retirarReserva = useCallback(
+    async (reserva) => {
+      try {
+        const result = await bibliotecaService.retirarReserva(reserva.id);
+        if (result.db) setData(result.db);
+        else await reloadData();
+        bibliotecaEventBus.notify({
+          type: DOMAIN_EVENTS.RESERVA_ACTUALIZADA,
+          severity: 'success',
+          title: `Reserva #${reserva.id} atendida`,
+          message: 'Se creó el préstamo local vinculado a la reserva.',
+          entityRef: `RES-${reserva.id}`,
+        });
+        return { ok: true, errores: [] };
+      } catch (error) {
+        return {
+          ok: false,
+          errores: [
+            error instanceof Error
+              ? error.message
+              : 'No se pudo retirar la reserva.',
+          ],
+        };
       }
-
-      const updated = await bibliotecaService.updateReservaEstado(
-        reserva.id,
-        nuevoEstado
-      );
-      setData((prev) => ({
-        ...prev,
-        reservas: prev.reservas.map((r) => (r.id === reserva.id ? updated : r)),
-      }));
-
-      bibliotecaEventBus.notify({
-        type: DOMAIN_EVENTS.RESERVA_ACTUALIZADA,
-        severity: nuevoEstado === 'CANCELADA' ? 'warning' : 'success',
-        title: `Reserva #${reserva.id} ${nuevoEstado}`,
-        message: `La reserva del libro "${
-          maps.libroById.get(reserva.libro_id)?.titulo || ''
-        }" cambió a estado ${nuevoEstado}.`,
-        entityRef: `RES-${reserva.id}`,
-      });
-
-      return { ok: true, errores: [] };
     },
-    [maps]
+    [reloadData]
+  );
+
+  const cancelarReserva = useCallback(
+    async (reserva) => {
+      try {
+        const result = await bibliotecaService.cancelarReserva(reserva.id);
+        if (result.db) setData(result.db);
+        else await reloadData();
+        bibliotecaEventBus.notify({
+          type: DOMAIN_EVENTS.RESERVA_ACTUALIZADA,
+          severity: 'warning',
+          title: `Reserva #${reserva.id} cancelada`,
+          message: 'La reserva fue cancelada y el ejemplar quedó disponible.',
+          entityRef: `RES-${reserva.id}`,
+        });
+        return { ok: true, errores: [] };
+      } catch (error) {
+        return {
+          ok: false,
+          errores: [
+            error instanceof Error
+              ? error.message
+              : 'No se pudo cancelar la reserva.',
+          ],
+        };
+      }
+    },
+    [reloadData]
   );
 
   // --- MÓDULO 8: DEVOLUCIONES ---
@@ -591,12 +796,29 @@ export function BibliotecaProvider({ children }) {
         return { ok: false, errores: validacion.errores };
       }
 
-      const result = await bibliotecaService.registrarDevolucion(prestamoId, {
-        condicion_devolucion,
-        observaciones_devolucion,
-      });
+      let result;
+      try {
+        result = await bibliotecaService.registrarDevolucion(prestamoId, {
+          condicion_devolucion,
+          observaciones_devolucion,
+          sede_recepcion_id:
+            data.solicitudes_prestamo.find(
+              (solicitud) => solicitud.id === prestamo.solicitud_id
+            )?.retiro_id,
+        });
+      } catch (error) {
+        return {
+          ok: false,
+          errores: [
+            error instanceof Error
+              ? error.message
+              : 'No se pudo registrar la devolución.',
+          ],
+        };
+      }
 
       if (result.db) setData(result.db);
+      else await reloadData();
 
       const multas = PrestamoExpert.calcularMulta(prestamo);
 
@@ -624,27 +846,16 @@ export function BibliotecaProvider({ children }) {
 
       return { ok: true, errores: [] };
     },
-    [data.prestamos]
+    [data.prestamos, data.solicitudes_prestamo, reloadData]
   );
-
-  const resetDemoData = useCallback(() => {
-    const fresh = bibliotecaService.resetMockData();
-    setData(fresh);
-    bibliotecaEventBus.notify({
-      type: DOMAIN_EVENTS.SISTEMA_INFO,
-      severity: 'info',
-      title: 'Datos de demostración restaurados',
-      message: 'Se reinició el almacenamiento mock a su estado inicial.',
-    });
-  }, []);
 
   const value = useMemo(
     () => ({
       data,
       maps,
       loading,
+      loadError,
       reloadData,
-      resetDemoData,
       saveSede,
       toggleSedeActiva,
       saveSocio,
@@ -652,18 +863,21 @@ export function BibliotecaProvider({ children }) {
       saveLibro,
       saveEjemplar,
       registrarPrestamo,
+      registrarSolicitudInterbibliotecaria,
+      entregarSolicitudInterbibliotecaria,
       crearRemito,
       transicionarRemito,
       crearReserva,
-      actualizarEstadoReserva,
+      retirarReserva,
+      cancelarReserva,
       registrarDevolucion,
     }),
     [
       data,
       maps,
       loading,
+      loadError,
       reloadData,
-      resetDemoData,
       saveSede,
       toggleSedeActiva,
       saveSocio,
@@ -671,10 +885,13 @@ export function BibliotecaProvider({ children }) {
       saveLibro,
       saveEjemplar,
       registrarPrestamo,
+      registrarSolicitudInterbibliotecaria,
+      entregarSolicitudInterbibliotecaria,
       crearRemito,
       transicionarRemito,
       crearReserva,
-      actualizarEstadoReserva,
+      retirarReserva,
+      cancelarReserva,
       registrarDevolucion,
     ]
   );

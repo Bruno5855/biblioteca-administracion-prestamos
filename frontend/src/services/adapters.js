@@ -1,7 +1,5 @@
 /**
- * Adaptadores de datos (Fabricación Pura / Indirección).
- * Normalizan payloads tanto de la API REST FastAPI como del store Mock local
- * para garantizar contratos estables en toda la aplicación.
+ * Adaptadores de payloads REST para garantizar contratos estables en la aplicación.
  */
 export const DataAdapters = {
   sede(raw) {
@@ -61,10 +59,12 @@ export const DataAdapters = {
       estado: raw.estado ?? 'ACTIVA',
       creado: raw.creado ?? new Date().toISOString(),
       inicio_disponibilidad: raw.inicio_disponibilidad ?? null,
+      fecha_limite_retiro: raw.fecha_limite_retiro ?? null,
       socio_id: Number(raw.socio_id),
       libro_id: Number(raw.libro_id),
       creador_id: Number(raw.creador_id ?? 1),
       sede_retiro_id: Number(raw.sede_retiro_id),
+      ejemplar_id: raw.ejemplar_id ? Number(raw.ejemplar_id) : null,
     };
   },
 
@@ -110,6 +110,7 @@ export const DataAdapters = {
       destino_id: Number(raw.destino_id),
       creador_id: Number(raw.creador_id ?? 1),
       estado_actual: raw.estado_actual ?? 'Creado',
+      tipo: raw.tipo ?? (String(raw.numero ?? '').toUpperCase().startsWith('RET-') ? 'RETORNO' : 'IDA'),
       detalles: Array.isArray(raw.detalles) ? raw.detalles : [],
       cambios_estado: Array.isArray(raw.cambios_estado) ? raw.cambios_estado : [],
     };

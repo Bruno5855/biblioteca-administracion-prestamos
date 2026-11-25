@@ -1,15 +1,12 @@
 import React, { useState } from 'react';
-import { Bell, Menu, RotateCcw, CheckCheck, Trash2 } from 'lucide-react';
+import { Bell, Menu, CheckCheck, Trash2 } from 'lucide-react';
 import { useNotificationObserver } from '../../controllers/useObserverSubscriptions';
-import { useBibliotecaController } from '../../controllers/BibliotecaContext';
 import { NAV_ITEMS } from './Sidebar';
 
 export function Topbar({ activeView, onOpenSidebar }) {
   const [openNotif, setOpenNotif] = useState(false);
   const { notifications, unreadCount, markAllAsRead, clearHistory } =
     useNotificationObserver();
-  const { resetDemoData } = useBibliotecaController();
-
   const currentItem = NAV_ITEMS.find((i) => i.id === activeView);
 
   return (
@@ -28,15 +25,6 @@ export function Topbar({ activeView, onOpenSidebar }) {
       </div>
 
       <div className="topbar-right">
-        <button
-          className="btn btn-outline btn-sm"
-          onClick={resetDemoData}
-          title="Restaurar datos mock iniciales"
-        >
-          <RotateCcw size={14} />
-          <span>Reiniciar Demo</span>
-        </button>
-
         <button
           className="btn btn-outline btn-sm"
           style={{ position: 'relative' }}

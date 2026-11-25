@@ -1,8 +1,7 @@
 import { APP_CONFIG } from '../config/appConfig';
 
 /**
- * Cliente HTTP desacoplado (Indirección / Pure Fabrication) preparado para consumir
- * los endpoints REST del backend FastAPI cuando USE_MOCK_DATA = false.
+ * Cliente HTTP para los endpoints REST del backend FastAPI.
  */
 async function request(endpoint, options = {}) {
   const url = `${APP_CONFIG.API_BASE_URL}${endpoint}`;

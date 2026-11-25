@@ -3,8 +3,10 @@ from sqlalchemy.orm import Session
 
 from ..database import obtener_session
 from ..dtos.prestamo_alta_dto import (
+    EntregaSolicitudAltaDTO,
     PrestamoAltaDTO,
     PrestamoAltaRespuestaDTO,
+    PrestamoRegistradoDTO,
 )
 from ..dtos.prestamo_dto import DevolucionAltaDTO, DevolucionDTO
 from ..repositories.ejemplar_repository import EjemplarRepository
@@ -17,6 +19,7 @@ from ..repositories.socio_repository import SocioRepository
 from ..repositories.solicitud_prestamo_repository import SolicitudPrestamoRepository
 from ..repositories.usuario_repository import UsuarioRepository
 from ..services.prestamo_service import PrestamoService
+from ..services.reserva_service import build_reserva_service
 
 router = APIRouter(prefix="/api/prestamos", tags=["Préstamos"])
 
@@ -32,6 +35,7 @@ def _get_service(session: Session = Depends(obtener_session)) -> PrestamoService
         SolicitudPrestamoRepository(session),
         ReservaRepository(session),
         RemitoRepository(session),
+        build_reserva_service(session),
     )
 
 
@@ -62,9 +66,46 @@ def get_active(service: PrestamoService = Depends(_get_service)) -> list[dict]:
     ]
 
 
-@router.post("/devoluciones", response_model=DevolucionDTO)
+@router.get("", response_model=list[dict])
+def get_all(service: PrestamoService = Depends(_get_service)) -> list[dict]:
+    return [
+        {
+            "id": prestamo.id,
+            "solicitud_id": prestamo.solicitud_id,
+            "socio_id": prestamo.solicitud.socio_id,
+            "ejemplar_id": prestamo.solicitud.ejemplar_id,
+            "sede_retiro_id": prestamo.solicitud.retiro_id,
+            "vence_fecha": prestamo.vence_fecha,
+            "fecha_devolucion": prestamo.fecha_devolucion,
+            "condicion_devolucion": prestamo.condicion_devolucion,
+            "observaciones_devolucion": prestamo.observacion_devolucion or "",
+            "responsable_entrega_id": prestamo.responsable_entrega_id,
+            "responsable_devolucion_id": prestamo.responsable_devolucion_id,
+        }
+        for prestamo in service.get_all()
+    ]
+
+
+@router.post(
+    "/solicitudes/{solicitud_id}/entregar",
+    response_model=PrestamoRegistradoDTO,
+    status_code=status.HTTP_201_CREATED,
+)
+def entregar_solicitud_interbibliotecaria(
+    solicitud_id: int,
+    datos: EntregaSolicitudAltaDTO,
+    service: PrestamoService = Depends(_get_service),
+) -> PrestamoRegistradoDTO:
+    return service.entregar_solicitud_interbibliotecaria(solicitud_id, datos)
+
+
+@router.post("/{prestamo_id}/devolucion", response_model=DevolucionDTO)
 def registrar_devolucion(
+    prestamo_id: int,
     datos: DevolucionAltaDTO,
     service: PrestamoService = Depends(_get_service),
 ) -> DevolucionDTO:
-    return service.registrar_devolucion(datos)
+    datos_con_prestamo = datos.model_copy(
+        update={"prestamo_id": prestamo_id}
+    )
+    return service.registrar_devolucion(datos_con_prestamo)

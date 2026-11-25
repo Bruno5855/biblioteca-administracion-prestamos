@@ -1,8 +1,9 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..dtos.prestamo_alta_dto import (
+    EntregaSolicitudAltaDTO,
     PrestamoAltaDTO,
     PrestamoAltaRespuestaDTO,
     PrestamoRegistradoDTO,
@@ -28,6 +29,7 @@ from ..repositories.solicitud_prestamo_repository import SolicitudPrestamoReposi
 from ..repositories.usuario_repository import UsuarioRepository
 from .base_service import BaseService
 from .exceptions import ConflictError
+from .reserva_service import ReservaService
 
 
 class PrestamoService(BaseService[Prestamo]):
@@ -44,6 +46,7 @@ class PrestamoService(BaseService[Prestamo]):
         solicitud_repository: SolicitudPrestamoRepository,
         reserva_repository: ReservaRepository,
         remito_repository: RemitoRepository,
+        reserva_service: ReservaService | None = None,
     ) -> None:
         super().__init__(repository)
         self.session = repository.session
@@ -55,11 +58,16 @@ class PrestamoService(BaseService[Prestamo]):
         self.solicitud_repository = solicitud_repository
         self.reserva_repository = reserva_repository
         self.remito_repository = remito_repository
+        self.reserva_service = reserva_service
 
     def registrar_prestamo(
         self,
         datos: PrestamoAltaDTO,
     ) -> PrestamoAltaRespuestaDTO:
+        if datos.tipo != "LOCAL":
+            raise ConflictError(
+                "El préstamo interbibliotecario se crea al entregar la solicitud lista"
+            )
         if datos.vence_fecha < date.today():
             raise ValueError("La fecha de vencimiento no puede ser anterior a hoy")
 
@@ -107,9 +115,9 @@ class PrestamoService(BaseService[Prestamo]):
             raise ConflictError(
                 "En un préstamo interbibliotecario, origen y retiro deben ser diferentes"
             )
-        if datos.generar_remito and datos.tipo != "INTERBIBLIOTECARIO":
+        if datos.generar_remito:
             raise ValueError(
-                "Solo se puede generar un remito para préstamos interbibliotecarios"
+                "Los remitos solo se generan para solicitudes interbibliotecarias"
             )
 
         creador = self.usuario_repository.get_by_id(datos.creador_id)
@@ -140,6 +148,20 @@ class PrestamoService(BaseService[Prestamo]):
             ):
                 raise ConflictError(
                     "La reserva no está lista para retirar este ejemplar"
+                )
+            if (
+                reserva.fecha_limite_retiro is not None
+                and datetime.now() >= reserva.fecha_limite_retiro
+            ):
+                raise ConflictError(
+                    "Venció el plazo de 24 horas para retirar la reserva"
+                )
+            if self.reserva_repository.has_open_operation_for_isbn(
+                socio.id,
+                libro.id,
+            ):
+                raise ConflictError(
+                    "El socio ya tiene otra operación abierta para este libro"
                 )
 
         remito: Remito | None = None
@@ -217,7 +239,98 @@ class PrestamoService(BaseService[Prestamo]):
             ),
         )
 
+    def entregar_solicitud_interbibliotecaria(
+        self,
+        solicitud_id: int,
+        datos: EntregaSolicitudAltaDTO,
+    ) -> PrestamoRegistradoDTO:
+        solicitud = self.solicitud_repository.get_by_id(solicitud_id)
+        if solicitud is None:
+            raise LookupError(f"No existe la solicitud {solicitud_id}")
+        if solicitud.tipo.upper() != "INTERBIBLIOTECARIO":
+            raise ConflictError(
+                "La entrega desde este flujo solo admite solicitudes interbibliotecarias"
+            )
+        if solicitud.estado.upper() != "LISTA":
+            raise ConflictError(
+                "El ejemplar debe recibirse en la sede de retiro antes de entregarlo"
+            )
+        if solicitud.prestamo is not None:
+            raise ConflictError("La solicitud ya tiene un préstamo asociado")
+        if solicitud.inicio_disponibilidad is None:
+            raise ConflictError(
+                "La solicitud no tiene registrada la fecha de recepción"
+            )
+
+        ahora = datetime.now()
+        if ahora >= solicitud.inicio_disponibilidad + timedelta(hours=24):
+            raise ConflictError(
+                "Venció el plazo de 24 horas para retirar el ejemplar"
+            )
+
+        socio = self.socio_repository.get_by_id(solicitud.socio_id)
+        if socio is None:
+            raise LookupError(f"No existe el socio {solicitud.socio_id}")
+        if not socio.activo:
+            raise ConflictError("El socio está inhabilitado y no puede retirar")
+
+        ejemplar = self.ejemplar_repository.get_by_id(solicitud.ejemplar_id)
+        if ejemplar is None or ejemplar.disponible:
+            raise ConflictError(
+                "El ejemplar asignado ya no está reservado para esta solicitud"
+            )
+        if ejemplar.sede_actual_id != solicitud.retiro_id:
+            raise ConflictError(
+                "El ejemplar todavía no está en la sede de retiro"
+            )
+
+        sede_retiro = self.sede_repository.get_active_by_id(solicitud.retiro_id)
+        if sede_retiro is None:
+            raise ConflictError("La sede de retiro está inactiva")
+
+        if self.solicitud_repository.contar_operaciones_activas(socio.id) >= self.MAX_OPERACIONES:
+            raise ConflictError(
+                "El socio tiene tres operaciones activas y debe liberar cupo "
+                "antes de retirar el préstamo"
+            )
+
+        responsable = self.usuario_repository.get_by_id(datos.responsable_id)
+        if responsable is None:
+            raise LookupError(
+                f"No existe el usuario responsable {datos.responsable_id}"
+            )
+        if not responsable.activo:
+            raise ConflictError("El usuario responsable está inactivo")
+
+        prestamo = Prestamo(
+            vence_fecha=ahora.date() + timedelta(days=14),
+            fecha_devolucion=None,
+            solicitud=solicitud,
+            responsable_entrega_id=responsable.id,
+        )
+        solicitud.estado = "ENTREGADA"
+
+        try:
+            self.session.add(prestamo)
+            self.session.commit()
+            self.session.refresh(prestamo)
+            self.session.refresh(solicitud)
+        except SQLAlchemyError:
+            self.session.rollback()
+            raise
+
+        return PrestamoRegistradoDTO(
+            id=prestamo.id,
+            solicitud_id=solicitud.id,
+            socio_id=socio.id,
+            ejemplar_id=ejemplar.id,
+            vence_fecha=prestamo.vence_fecha,
+        )
+
     def registrar_devolucion(self, datos: DevolucionAltaDTO) -> DevolucionDTO:
+        if datos.prestamo_id is None:
+            raise ValueError("Debe indicar el préstamo a devolver")
+
         prestamo = self.repository.get_by_id(datos.prestamo_id)
         if prestamo is None:
             raise LookupError(
@@ -251,9 +364,14 @@ class PrestamoService(BaseService[Prestamo]):
         if not responsable.activo:
             raise ConflictError("El usuario responsable está inactivo")
 
-        condicion = datos.condicion.strip().upper()
-        if condicion not in {"APTO", "DAÑADO"}:
-            raise ValueError("La condición debe ser APTO o DAÑADO")
+        condicion_input = datos.condicion.strip()
+        condicion_normalizada = (
+            "DAÑADO"
+            if condicion_input.upper() in {"DAÑADO", "DANADO", "DAÑADA", "DANADA"}
+            else "APTO"
+        )
+        if not condicion_input:
+            raise ValueError("Debe indicar la condición del ejemplar")
 
         observacion = datos.observacion.strip()
         ahora = datetime.now()
@@ -262,14 +380,15 @@ class PrestamoService(BaseService[Prestamo]):
 
         try:
             prestamo.fecha_devolucion = ahora
-            prestamo.condicion_devolucion = condicion
+            prestamo.condicion_devolucion = condicion_input
             prestamo.observacion_devolucion = observacion or None
             prestamo.responsable_devolucion_id = responsable.id
+            solicitud.estado = "DEVUELTA"
 
             ejemplar.sede_actual_id = sede_recepcion.id
             ejemplar.disponible = False
 
-            if condicion == "DAÑADO":
+            if condicion_normalizada == "DAÑADO":
                 ejemplar.condicion = "DAÑADO"
                 ejemplar.disponible = False
                 inhabilitacion = Inhabilitacion(
@@ -284,11 +403,17 @@ class PrestamoService(BaseService[Prestamo]):
                 self.session.flush()
                 inhabilitacion_id = inhabilitacion.id
             else:
-                ejemplar.condicion = "APTO"
+                ejemplar.condicion = condicion_input
                 if ejemplar.sede_propietaria_id == sede_recepcion.id:
                     ejemplar.disponible = True
+                    if self.reserva_service is not None:
+                        self.reserva_service.assign_available_copy(ejemplar)
 
-            if ejemplar.sede_propietaria_id != sede_recepcion.id:
+            if (
+                condicion_normalizada == "APTO"
+                and solicitud.tipo.upper() == "INTERBIBLIOTECARIO"
+                and ejemplar.sede_propietaria_id != sede_recepcion.id
+            ):
                 remito_retorno = Remito(
                     numero=f"RET-{ahora:%Y%m%d}-{prestamo.id}",
                     origen=sede_recepcion,
@@ -305,6 +430,8 @@ class PrestamoService(BaseService[Prestamo]):
 
             self.session.commit()
             self.session.refresh(prestamo)
+            if self.reserva_service is not None:
+                self.reserva_service.publicar_notificaciones()
         except SQLAlchemyError:
             self.session.rollback()
             raise
@@ -315,7 +442,7 @@ class PrestamoService(BaseService[Prestamo]):
             ejemplar_id=ejemplar.id,
             sede_recepcion_id=sede_recepcion.id,
             fecha_devolucion=ahora,
-            condicion=condicion,
+            condicion=condicion_normalizada,
             observacion=observacion,
             responsable_devolucion_id=responsable.id,
             remito_retorno_id=remito_retorno_id,
@@ -328,3 +455,6 @@ class PrestamoService(BaseService[Prestamo]):
             for prestamo in self.repository.get_all()
             if prestamo.fecha_devolucion is None
         ]
+
+    def get_all(self) -> list[Prestamo]:
+        return self.repository.get_all()

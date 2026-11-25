@@ -35,6 +35,10 @@ class RemitoCreadoDTO(BaseModel):
     numero: str
 
 
+class EntregaSolicitudAltaDTO(BaseModel):
+    responsable_id: int = Field(gt=0)
+
+
 class PrestamoAltaRespuestaDTO(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 

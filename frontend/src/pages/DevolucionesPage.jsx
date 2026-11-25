@@ -14,7 +14,9 @@ export function DevolucionesPage() {
   const [observaciones, setObservaciones] = useState('');
   const [errores, setErrores] = useState([]);
 
-  const prestamosActivos = data.prestamos.filter((p) => !p.fecha_devolucion);
+  const prestamosActivos = data.prestamos.filter((p) => {
+    return !p.fecha_devolucion;
+  });
   const historialDevueltos = data.prestamos.filter((p) => Boolean(p.fecha_devolucion));
 
   const prestamoSeleccionado = prestamosActivos.find(
@@ -52,7 +54,7 @@ export function DevolucionesPage() {
               <RotateCcw size={18} /> Registrar Devolución
             </h2>
             <p className="card-subtitle">
-              Evalúe el estado físico del material y registre observaciones de recepción.
+              Evalúe el estado físico y registre la devolución de préstamos locales e interbibliotecarios.
             </p>
           </div>
         </div>

@@ -5,7 +5,7 @@ import { StatusBadge } from '../components/Common/StatusBadge';
 import { FormErrors } from '../components/Common/FormErrors';
 
 export function ReservasPage({ prefillLibroId = null }) {
-  const { data, maps, crearReserva, actualizarEstadoReserva } =
+  const { data, maps, crearReserva, retirarReserva, cancelarReserva } =
     useBibliotecaController();
 
   const [form, setForm] = useState({
@@ -27,8 +27,17 @@ export function ReservasPage({ prefillLibroId = null }) {
     setForm({ socio_id: '', libro_id: '', sede_retiro_id: '1' });
   };
 
-  const handleChangeEstado = async (reserva, estado) => {
-    const res = await actualizarEstadoReserva(reserva, estado);
+  const handleRetirar = async (reserva) => {
+    const res = await retirarReserva(reserva);
+    if (!res.ok) {
+      setActionErrors(res.errores);
+      return;
+    }
+    setActionErrors([]);
+  };
+
+  const handleCancelar = async (reserva) => {
+    const res = await cancelarReserva(reserva);
     if (!res.ok) {
       setActionErrors(res.errores);
       return;
@@ -129,6 +138,8 @@ export function ReservasPage({ prefillLibroId = null }) {
                 <th>Socio</th>
                 <th>Sede Retiro</th>
                 <th>Fecha Creación</th>
+                <th>Posición / Ejemplar</th>
+                <th>Plazo de Retiro</th>
                 <th>Estado</th>
                 <th>Acciones</th>
               </tr>
@@ -138,6 +149,22 @@ export function ReservasPage({ prefillLibroId = null }) {
                 const libro = maps.libroById.get(res.libro_id);
                 const socio = maps.socioById.get(res.socio_id);
                 const sede = maps.sedeById.get(res.sede_retiro_id);
+                const ejemplar = res.ejemplar_id
+                  ? maps.ejemplarById.get(res.ejemplar_id)
+                  : null;
+                const cola = data.reservas
+                  .filter(
+                    (item) =>
+                      item.estado === 'ACTIVA' &&
+                      item.libro_id === res.libro_id &&
+                      item.sede_retiro_id === res.sede_retiro_id
+                  )
+                  .sort(
+                    (a, b) =>
+                      new Date(a.creado).getTime() -
+                      new Date(b.creado).getTime()
+                  );
+                const posicion = cola.findIndex((item) => item.id === res.id);
                 return (
                   <tr key={res.id}>
                     <td>#{res.id}</td>
@@ -152,24 +179,45 @@ export function ReservasPage({ prefillLibroId = null }) {
                       {new Date(res.creado).toLocaleDateString('es-AR')}
                     </td>
                     <td>
+                      {res.estado === 'ACTIVA'
+                        ? posicion >= 0
+                          ? `Cola #${posicion + 1}`
+                          : '—'
+                        : ejemplar
+                        ? ejemplar.codigo
+                        : '—'}
+                    </td>
+                    <td className="muted">
+                      {res.fecha_limite_retiro
+                        ? new Date(res.fecha_limite_retiro).toLocaleString('es-AR')
+                        : '—'}
+                    </td>
+                    <td>
                       <StatusBadge status={res.estado} />
                     </td>
                     <td>
-                      {res.estado === 'ACTIVA' ? (
+                      {res.estado === 'LISTA' ? (
                         <div className="actions-row">
                           <button
                             className="btn btn-success btn-sm"
-                            onClick={() => handleChangeEstado(res, 'CUMPLIDA')}
+                            onClick={() => handleRetirar(res)}
                           >
-                            <CheckCircle2 size={13} /> Cumplir
+                            <CheckCircle2 size={13} /> Retirar
                           </button>
                           <button
                             className="btn btn-danger btn-sm"
-                            onClick={() => handleChangeEstado(res, 'CANCELADA')}
+                            onClick={() => handleCancelar(res)}
                           >
                             <XCircle size={13} /> Cancelar
                           </button>
                         </div>
+                      ) : res.estado === 'ACTIVA' ? (
+                        <button
+                          className="btn btn-danger btn-sm"
+                          onClick={() => handleCancelar(res)}
+                        >
+                          <XCircle size={13} /> Cancelar
+                        </button>
                       ) : (
                         <span className="muted">—</span>
                       )}

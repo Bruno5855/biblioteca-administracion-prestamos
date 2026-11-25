@@ -19,6 +19,10 @@ const VARIANT_MAP = {
   APROBADA: 'badge-info',
   ENTREGADA: 'badge-info',
   LISTA_RETIRO: 'badge-success',
+  LISTA: 'badge-success',
+  ACTIVA: 'badge-neutral',
+  ATENDIDA: 'badge-success',
+  CUMPLIDA: 'badge-success',
 
   POR_VENCER: 'badge-warning',
   NO_DISPONIBLE: 'badge-warning',
@@ -36,6 +40,8 @@ const LABEL_MAP = {
   POR_VENCER: 'Por Vencer',
   NO_DISPONIBLE: 'No Disponible',
   LISTA_RETIRO: 'Lista p/ Retiro',
+  DOMICILIO: 'LOCAL',
+  LOCAL: 'LOCAL',
 };
 
 export function StatusBadge({ status, label }) {

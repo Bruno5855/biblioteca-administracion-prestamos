@@ -14,6 +14,7 @@ from ..repositories.sede_repository import SedeRepository
 from ..repositories.solicitud_prestamo_repository import SolicitudPrestamoRepository
 from ..repositories.usuario_repository import UsuarioRepository
 from ..services.remito_service import RemitoService
+from ..services.reserva_service import build_reserva_service
 
 router = APIRouter(prefix="/api/remitos", tags=["Remitos"])
 
@@ -25,6 +26,7 @@ def _get_service(session: Session = Depends(obtener_session)) -> RemitoService:
         UsuarioRepository(session),
         DetalleRemitoRepository(session),
         SolicitudPrestamoRepository(session),
+        build_reserva_service(session),
     )
 
 

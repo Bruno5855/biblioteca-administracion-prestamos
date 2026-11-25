@@ -15,19 +15,26 @@ export function RemitosPage() {
       3,
       '0'
     )}`,
-    origen_id: '1',
-    destino_id: '2',
     solicitud_ids: [],
   });
   const [errores, setErrores] = useState([]);
   const [filtroEstado, setFiltroEstado] = useState('TODOS');
+  const solicitudesSeleccionadas = form.solicitud_ids
+    .map((id) => maps.solicitudById.get(id))
+    .filter(Boolean);
+  const solicitudRuta = solicitudesSeleccionadas[0];
 
-  // Solicitudes interbibliotecarias candidatas (de la ruta o disponibles)
+  // La primera solicitud define la ruta; el remito puede agrupar solicitudes de esa ruta.
   const solicitudesCandidatas = data.solicitudes_prestamo.filter(
     (s) =>
       s.tipo === 'INTERBIBLIOTECARIO' &&
-      s.estado !== 'DEVUELTA' &&
-      s.estado !== 'CANCELADA'
+      s.estado === 'PENDIENTE_TRASLADO' &&
+      (!solicitudRuta ||
+        (s.origen_id === solicitudRuta.origen_id &&
+          s.retiro_id === solicitudRuta.retiro_id)) &&
+      !data.remitos.some((remito) =>
+        remito.detalles.some((detalle) => detalle.solicitud_id === s.id)
+      )
   );
 
   const toggleSolicitud = (id) => {
@@ -55,11 +62,16 @@ export function RemitosPage() {
         3,
         '0'
       )}`,
-      origen_id: '1',
-      destino_id: '2',
       solicitud_ids: [],
     });
   };
+
+  const sedeOrigen = solicitudRuta
+    ? maps.sedeById.get(solicitudRuta.origen_id)
+    : null;
+  const sedeDestino = solicitudRuta
+    ? maps.sedeById.get(solicitudRuta.retiro_id)
+    : null;
 
   const remitosFiltrados = data.remitos.filter((r) =>
     filtroEstado === 'TODOS' ? true : r.estado_actual === filtroEstado
@@ -74,7 +86,7 @@ export function RemitosPage() {
               <PlusCircle size={18} /> Emitir Nuevo Remito
             </h2>
             <p className="card-subtitle">
-              Asigne un número de remito y vincule solicitudes interbibliotecarias.
+              Seleccione una o más solicitudes pendientes. La ruta se determina automáticamente.
             </p>
           </div>
         </div>
@@ -90,35 +102,6 @@ export function RemitosPage() {
               value={form.numero}
               onChange={(e) => setForm({ ...form, numero: e.target.value })}
             />
-          </div>
-
-          <div className="form-grid">
-            <div className="form-field">
-              <label>Sede Origen *</label>
-              <select
-                value={form.origen_id}
-                onChange={(e) => setForm({ ...form, origen_id: e.target.value })}
-              >
-                {data.sedes.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.nombre} {!s.activa ? '⛔ BAJA' : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="form-field">
-              <label>Sede Destino *</label>
-              <select
-                value={form.destino_id}
-                onChange={(e) => setForm({ ...form, destino_id: e.target.value })}
-              >
-                {data.sedes.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.nombre} {!s.activa ? '⛔ BAJA' : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
           </div>
 
           <div className="form-field">
@@ -137,12 +120,14 @@ export function RemitosPage() {
             >
               {solicitudesCandidatas.length === 0 ? (
                 <span className="muted">
-                  No hay solicitudes interbibliotecarias activas.
+                  No hay solicitudes pendientes de traslado disponibles.
                 </span>
               ) : (
                 solicitudesCandidatas.map((sol) => {
                   const libro = maps.libroById.get(sol.libro_id);
                   const ej = maps.ejemplarById.get(sol.ejemplar_id);
+                  const origen = maps.sedeById.get(sol.origen_id);
+                  const destino = maps.sedeById.get(sol.retiro_id);
                   return (
                     <label key={sol.id} className="checkbox-row">
                       <input
@@ -152,13 +137,20 @@ export function RemitosPage() {
                       />
                       <span>
                         <strong>Sol. #{sol.id}</strong> — {libro?.titulo} (
-                        {ej?.codigo || 'Sin ej.'})
+                        {ej?.codigo || 'Sin ej.'}) — {origen?.nombre} →{' '}
+                        {destino?.nombre}
                       </span>
                     </label>
                   );
                 })
               )}
             </div>
+            {solicitudRuta && (
+              <span className="muted">
+                Ruta del remito: {sedeOrigen?.nombre} → {sedeDestino?.nombre}.
+                Solo se pueden agregar solicitudes con esta misma ruta.
+              </span>
+            )}
           </div>
 
           <button type="submit" className="btn btn-primary">
@@ -212,6 +204,9 @@ export function RemitosPage() {
                       {remito.numero}
                     </h3>
                     <StatusBadge status={remito.estado_actual} />
+                    <span className="badge badge-neutral">
+                      {remito.tipo === 'RETORNO' ? 'Retorno' : 'Ida'}
+                    </span>
                     {horasTransito !== null && (
                       <span className="badge badge-neutral">
                         <Clock size={12} /> Tránsito: {horasTransito} h
@@ -256,8 +251,8 @@ export function RemitosPage() {
                     const ej = sol?.ejemplar_id
                       ? maps.ejemplarById.get(sol.ejemplar_id)
                       : null;
-                    return (
-                      <span key={det.id} className="badge badge-neutral">
+                      return (
+                      <span key={det.id ?? det.solicitud_id} className="badge badge-neutral">
                         {ej?.codigo || `Sol #${det.solicitud_id}`} —{' '}
                         {libro?.titulo || 'Material'}
                       </span>
@@ -273,7 +268,6 @@ export function RemitosPage() {
                 </div>
                 <div className="timeline">
                   {(remito.cambios_estado || []).map((c) => {
-                    const user = maps.usuarioById.get(c.usuario_id);
                     return (
                       <div key={c.id} className="timeline-item">
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -287,7 +281,7 @@ export function RemitosPage() {
                             </span>
                           )}
                           <span className="muted">
-                            (Op: {user?.nombre_usuario || `#${c.usuario_id}`})
+                            (Op: #{c.usuario_id})
                           </span>
                         </div>
                       </div>

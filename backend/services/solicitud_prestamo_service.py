@@ -1,8 +1,11 @@
+from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
+
 from ..dtos.solicitud_prestamo_dto import (
     SolicitudPrestamoAltaDTO,
     SolicitudPrestamoDTO,
 )
-from ..models import SolicitudPrestamo
+from ..models import Reserva, SolicitudPrestamo
 from ..repositories.ejemplar_repository import EjemplarRepository
 from ..repositories.sede_repository import SedeRepository
 from ..repositories.socio_repository import SocioRepository
@@ -43,16 +46,39 @@ class SolicitudPrestamoService:
                 f"El ejemplar {datos.ejemplar_id} no está disponible"
             )
 
-        origen = self.sede_repository.get_active_by_id(ejemplar.sede_propietaria_id)
+        if ejemplar.sede_actual_id is None:
+            raise ConflictError(
+                f"El ejemplar {datos.ejemplar_id} está en tránsito y no puede asignarse"
+            )
+
+        origen = self.sede_repository.get_active_by_id(ejemplar.sede_actual_id)
         if origen is None:
             raise LookupError(
                 "No existe una sede de origen activa para el ejemplar "
                 f"{datos.ejemplar_id}"
             )
-        if self.sede_repository.get_active_by_id(datos.retiro_id) is None:
+        retiro = self.sede_repository.get_active_by_id(datos.retiro_id)
+        if retiro is None:
             raise LookupError(
                 f"No existe una sede de retiro activa con id {datos.retiro_id}"
             )
+        tipo = "LOCAL" if origen.id == retiro.id else "INTERBIBLIOTECARIO"
+
+        if tipo == "INTERBIBLIOTECARIO":
+            reserva_prioritaria = (
+                select(Reserva.id)
+                .where(
+                    Reserva.libro_id == ejemplar.libro_id,
+                    Reserva.sede_retiro_id == origen.id,
+                    func.upper(Reserva.estado).in_(["ACTIVA", "LISTA"]),
+                )
+                .limit(1)
+            )
+            if self.repository.session.scalar(reserva_prioritaria) is not None:
+                raise ConflictError(
+                    "Hay reservas locales pendientes para este ejemplar; "
+                    "tiene prioridad sobre la solicitud interbibliotecaria"
+                )
 
         creador = self.usuario_repository.get_by_id(datos.creador_id)
         if creador is None:
@@ -65,23 +91,28 @@ class SolicitudPrestamoService:
             raise ConflictError(
                 "El socio ya tiene el máximo de 3 solicitudes o préstamos activos"
             )
+        if self.repository.has_open_operation_for_isbn(socio.id, ejemplar.libro_id):
+            raise ConflictError(
+                "El socio ya tiene una operación abierta para este libro"
+            )
 
         solicitud = SolicitudPrestamo(
-            tipo=(
-                "LOCAL"
-                if origen.id == datos.retiro_id
-                else "INTERBIBLIOTECARIO"
-            ),
-            estado="APROBADA",
+            tipo=tipo,
+            estado="PENDIENTE_TRASLADO" if tipo == "INTERBIBLIOTECARIO" else "APROBADA",
             socio_id=socio.id,
             libro_id=ejemplar.libro_id,
             creador_id=creador.id,
             ejemplar_id=ejemplar.id,
             origen_id=origen.id,
-            retiro_id=datos.retiro_id,
+            retiro_id=retiro.id,
         )
         ejemplar.disponible = False
-        return self._to_dto(self.repository.create(solicitud))
+        try:
+            created = self.repository.create(solicitud)
+        except SQLAlchemyError:
+            self.repository.session.rollback()
+            raise
+        return self._to_dto(created)
 
     def get_all(self) -> list[SolicitudPrestamoDTO]:
         return [self._to_dto(solicitud) for solicitud in self.repository.get_all()]

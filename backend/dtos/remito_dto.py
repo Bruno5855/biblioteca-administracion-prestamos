@@ -26,5 +26,6 @@ class RemitoDTO(BaseModel):
     destino_id: int
     creador_id: int
     estado_actual: str
+    tipo: str = "IDA"
     detalles: list[DetalleRemitoDTO]
     cambios_estado: list[CambioEstadoRemitoRespuestaDTO]
