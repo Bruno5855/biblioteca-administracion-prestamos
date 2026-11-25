@@ -1,7 +1,5 @@
-import { APP_CONFIG } from '../config/appConfig';
-
 /**
- * Experto en la Información (GRASP) para Préstamos, Vencimientos, Multas y Devoluciones.
+ * Experto en la Información (GRASP) para Préstamos, Vencimientos y Devoluciones.
  * Replica y extiende Prestamo.esta_vencido(fecha) del backend.
  */
 export const PrestamoExpert = {
@@ -43,14 +41,6 @@ export const PrestamoExpert = {
 
     if (comparacion <= vence) return 0;
     return Math.floor((comparacion - vence) / (1000 * 60 * 60 * 24));
-  },
-
-  /**
-   * Calcula la multa acumulada según los días de atraso.
-   */
-  calcularMulta(prestamo, fechaReferencia = new Date()) {
-    const dias = this.diasAtraso(prestamo, fechaReferencia);
-    return dias * APP_CONFIG.MULTA_POR_DIA;
   },
 
   /**

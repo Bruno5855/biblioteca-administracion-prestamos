@@ -1,10 +1,18 @@
--- Personal de prueba. No implica roles diferentes.
+-- Encargados de las tres sedes. Las claves se almacenan como hashes Argon2.
 INSERT INTO usuarios
     (id, nombre_usuario, hash_clave, activo)
 VALUES
-    (1, 'admin_demo', 'hash_de_prueba_admin', 1),
-    (2, 'operador_demo', 'hash_de_prueba_operador', 1)
-ON CONFLICT(id) DO NOTHING;
+    (1, 'encargado_centro', '$argon2id$v=19$m=65536,t=3,p=4$5ts1mNkgYVqWMOSW+Z09wg$Q3YEqhtIBfJlQ7BMYKTZZVsFq3jwVx+mPbWzsI8G4Nc', 1),
+    (2, 'encargado_norte', '$argon2id$v=19$m=65536,t=3,p=4$5bXm/oh0Gxwh+f9u8qFKhQ$qHMwU0qRKukDeZdWRqPuVIhI2kCO6VWCu81Ahb9GTSM', 1),
+    (3, 'encargado_sur', '$argon2id$v=19$m=65536,t=3,p=4$ZXB7zbX5xwt27JWvMlRqOA$v8fX8L5GeEV4CCUciLDkYE1NW3tvgDuJpQDIC8RxSx8', 1)
+ON CONFLICT(id) DO UPDATE SET
+    nombre_usuario = excluded.nombre_usuario,
+    hash_clave = CASE
+        WHEN usuarios.nombre_usuario IN ('admin_demo', 'operador_demo')
+            OR usuarios.hash_clave LIKE 'hash_de_prueba_%'
+        THEN excluded.hash_clave
+        ELSE usuarios.hash_clave
+    END;
 
 -- Tres sedes activas.
 INSERT INTO sedes

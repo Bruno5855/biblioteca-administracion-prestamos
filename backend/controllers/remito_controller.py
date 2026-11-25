@@ -3,11 +3,12 @@ from collections.abc import Callable
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
+from ..auth import get_current_operator
 from ..database import obtener_session
-from ..dtos.cambio_estado_remito_dto import CambioEstadoRemitoDTO
 from ..dtos.remito_actualizacion_dto import RemitoActualizacionDTO
 from ..dtos.remito_alta_dto import RemitoAltaDTO
 from ..dtos.remito_dto import DetalleRemitoAltaDTO, RemitoDTO
+from ..models import Usuario
 from ..repositories.detalle_remito_repository import DetalleRemitoRepository
 from ..repositories.remito_repository import RemitoRepository
 from ..repositories.sede_repository import SedeRepository
@@ -34,8 +35,9 @@ def _get_service(session: Session = Depends(obtener_session)) -> RemitoService:
 def create(
     datos: RemitoAltaDTO,
     service: RemitoService = Depends(_get_service),
+    operador: Usuario = Depends(get_current_operator),
 ) -> RemitoDTO:
-    return service.create(datos)
+    return service.create(datos, operador.id)
 
 
 @router.get("", response_model=list[RemitoDTO])
@@ -88,41 +90,41 @@ def delete(
 @router.post("/{remito_id}/empaquetar", response_model=RemitoDTO)
 def pack(
     remito_id: int,
-    datos: CambioEstadoRemitoDTO,
     service: RemitoService = Depends(_get_service),
+    operador: Usuario = Depends(get_current_operator),
 ) -> RemitoDTO:
-    return _execute_transition(service.pack, remito_id, datos.usuario_id)
+    return _execute_transition(service.pack, remito_id, operador.id)
 
 
 @router.post("/{remito_id}/despachar", response_model=RemitoDTO)
 def dispatch(
     remito_id: int,
-    datos: CambioEstadoRemitoDTO,
     service: RemitoService = Depends(_get_service),
+    operador: Usuario = Depends(get_current_operator),
 ) -> RemitoDTO:
-    return _execute_transition(service.dispatch, remito_id, datos.usuario_id)
+    return _execute_transition(service.dispatch, remito_id, operador.id)
 
 
 @router.post("/{remito_id}/registrar-recepcion", response_model=RemitoDTO)
 def register_receipt(
     remito_id: int,
-    datos: CambioEstadoRemitoDTO,
     service: RemitoService = Depends(_get_service),
+    operador: Usuario = Depends(get_current_operator),
 ) -> RemitoDTO:
     return _execute_transition(
         service.register_receipt,
         remito_id,
-        datos.usuario_id,
+        operador.id,
     )
 
 
 @router.post("/{remito_id}/cancelar", response_model=RemitoDTO)
 def cancel(
     remito_id: int,
-    datos: CambioEstadoRemitoDTO,
     service: RemitoService = Depends(_get_service),
+    operador: Usuario = Depends(get_current_operator),
 ) -> RemitoDTO:
-    return _execute_transition(service.cancel, remito_id, datos.usuario_id)
+    return _execute_transition(service.cancel, remito_id, operador.id)
 
 
 def _execute_transition(

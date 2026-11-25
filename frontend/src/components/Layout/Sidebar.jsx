@@ -13,7 +13,6 @@ import {
   Library,
   Globe,
 } from 'lucide-react';
-import { APP_CONFIG } from '../../config/appConfig';
 import { useBibliotecaController } from '../../controllers/BibliotecaContext';
 import { PrestamoExpert } from '../../domain/PrestamoExpert';
 import { ESTADOS_REMITO } from '../../domain/RemitoExpert';
@@ -38,7 +37,9 @@ export function Sidebar({ activeView, onSelectView, isOpen, onClose, operator })
   const enTransitoCount = data.remitos.filter(
     (r) => r.estado_actual === ESTADOS_REMITO.EN_TRANSITO
   ).length;
-  const reservasActivasCount = data.reservas.filter((r) => r.estado === 'ACTIVA').length;
+  const reservasActivasCount = data.reservas.filter((r) =>
+    ['ACTIVA', 'LISTA'].includes(r.estado)
+  ).length;
 
   const sections = ['General', 'Administración', 'Operaciones', 'Inteligencia'];
 
@@ -107,11 +108,7 @@ export function Sidebar({ activeView, onSelectView, isOpen, onClose, operator })
             <Globe size={13} />
             Modo API REST
           </div>
-<<<<<<< HEAD
-          <div>Operador: #{APP_CONFIG.OPERADOR_ID}</div>
-=======
           <div>Operador: {operator?.nombre_usuario}</div>
->>>>>>> origin/develop-usuarios
         </div>
       </aside>
     </>

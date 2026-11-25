@@ -49,7 +49,7 @@ export function BibliotecaProvider({ children }) {
           severity: 'warning',
           title: `${vencidos.length} préstamo(s) vencido(s) detectado(s)`,
           message:
-            'Revise el módulo de Devoluciones o Reportes para gestionar los atrasos y multas acumuladas.',
+            'Revise el módulo de Devoluciones o Reportes para regularizar los préstamos vencidos.',
           entityRef: 'PRESTAMOS',
           payload: { cantidad: vencidos.length },
         });
@@ -820,15 +820,11 @@ export function BibliotecaProvider({ children }) {
       if (result.db) setData(result.db);
       else await reloadData();
 
-      const multas = PrestamoExpert.calcularMulta(prestamo);
-
       bibliotecaEventBus.notify({
         type: DOMAIN_EVENTS.PRESTAMO_DEVUELTO,
         severity: condicion_devolucion === 'Dañado' ? 'warning' : 'success',
         title: `Devolución registrada (Préstamo #${prestamo.id})`,
-        message: `Condición: ${condicion_devolucion}.${
-          multas > 0 ? ` Multa calculada por atraso: $${multas}.` : ' Sin atraso.'
-        }`,
+        message: `Condición: ${condicion_devolucion}.`,
         entityRef: `PREST-${prestamo.id}`,
       });
 

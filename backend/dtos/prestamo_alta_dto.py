@@ -7,7 +7,11 @@ from .solicitud_prestamo_dto import SolicitudPrestamoDTO
 
 
 class PrestamoAltaDTO(BaseModel):
-    model_config = ConfigDict(populate_by_name=True, str_strip_whitespace=True)
+    model_config = ConfigDict(
+        populate_by_name=True,
+        str_strip_whitespace=True,
+        extra="forbid",
+    )
 
     tipo: Literal["LOCAL", "INTERBIBLIOTECARIO"]
     socio_id: int = Field(gt=0)
@@ -16,7 +20,6 @@ class PrestamoAltaDTO(BaseModel):
     origen_id: int = Field(gt=0)
     retiro_id: int = Field(gt=0)
     vence_fecha: date
-    creador_id: int = Field(default=1, gt=0)
     reserva_id: int | None = Field(default=None, gt=0)
     generar_remito: bool = Field(default=False, alias="generarRemito")
     numero_remito: str | None = Field(default=None, max_length=80, alias="numeroRemito")
@@ -33,10 +36,6 @@ class PrestamoRegistradoDTO(BaseModel):
 class RemitoCreadoDTO(BaseModel):
     id: int
     numero: str
-
-
-class EntregaSolicitudAltaDTO(BaseModel):
-    responsable_id: int = Field(gt=0)
 
 
 class PrestamoAltaRespuestaDTO(BaseModel):

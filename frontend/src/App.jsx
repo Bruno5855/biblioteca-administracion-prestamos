@@ -18,12 +18,8 @@ import { ReportesPage } from './pages/ReportesPage';
 import { LoginPage } from './pages/LoginPage';
 import { apiClient } from './services/apiClient';
 
-<<<<<<< HEAD
-function AppShell() {
-  const { loadError, reloadData } = useBibliotecaController();
-=======
 function AppShell({ operator, onLogout }) {
->>>>>>> origin/develop-usuarios
+  const { loadError, reloadData } = useBibliotecaController();
   const [activeView, setActiveView] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [prefillEjemplarId, setPrefillEjemplarId] = useState(null);
@@ -116,74 +112,58 @@ function AppShell({ operator, onLogout }) {
 
 export default function App() {
   const [operator, setOperator] = useState(null);
-  const [checkingSession, setCheckingSession] = useState(true);
+  const [checkingToken, setCheckingToken] = useState(true);
   const [sessionError, setSessionError] = useState('');
-  const [setupRequired, setSetupRequired] = useState(false);
 
   useEffect(() => {
     let active = true;
-    apiClient.setOnUnauthorized(() => {
-      apiClient.setOperator(null);
+    apiClient.setOnUnauthorized((error) => {
+      if (!active) return;
       setOperator(null);
+      setSessionError(error.message);
     });
 
-    apiClient.get('/auth/me')
+    if (!apiClient.getAccessToken()) {
+      setCheckingToken(false);
+      return () => {
+        active = false;
+        apiClient.setOnUnauthorized(() => {});
+      };
+    }
+
+    apiClient
+      .get('/auth/me')
       .then((authenticatedOperator) => {
-        if (!active) return;
-        apiClient.setOperator(authenticatedOperator);
-        setOperator(authenticatedOperator);
+        if (active) setOperator(authenticatedOperator);
       })
-      .catch(async (error) => {
-        if (!active) return;
-        apiClient.setOperator(null);
-        setOperator(null);
-        if (error.status === 401) {
-          try {
-            const setupStatus = await apiClient.get('/auth/setup-status');
-            if (active) {
-              setSetupRequired(setupStatus.configuracion_requerida);
-            }
-          } catch {
-            if (active) setSessionError('No se pudo verificar la sesión.');
-          }
-        } else {
-          setSessionError(
-            'No se pudo verificar la sesión.',
-          );
-        }
+      .catch((error) => {
+        if (!active || error.status === 401) return;
+        setSessionError('No se pudo verificar la autenticación.');
       })
       .finally(() => {
-        if (active) setCheckingSession(false);
+        if (active) setCheckingToken(false);
       });
 
     return () => {
       active = false;
+      apiClient.setOnUnauthorized(() => {});
     };
   }, []);
 
   async function login(credentials) {
-    const authenticatedOperator = await apiClient.post('/auth/login', credentials);
-    apiClient.setOperator(authenticatedOperator);
+    apiClient.clearAccessToken();
+    const result = await apiClient.post('/auth/login', credentials);
+    apiClient.setAccessToken(result.access_token);
     setSessionError('');
-    setSetupRequired(false);
-    setOperator(authenticatedOperator);
+    setOperator(result.operador);
   }
 
-  async function setupAdmin(credentials) {
-    const authenticatedOperator = await apiClient.post('/auth/setup', credentials);
-    apiClient.setOperator(authenticatedOperator);
-    setSessionError('');
-    setSetupRequired(false);
-    setOperator(authenticatedOperator);
-  }
-
-  async function logout() {
-    await apiClient.post('/auth/logout', {});
-    apiClient.setOperator(null);
+  function logout() {
+    apiClient.clearAccessToken();
     setOperator(null);
   }
 
-  if (checkingSession) {
+  if (checkingToken) {
     return <main className="auth-loading">Verificando sesión...</main>;
   }
 
@@ -191,8 +171,6 @@ export default function App() {
     return (
       <LoginPage
         onLogin={login}
-        onSetup={setupAdmin}
-        setupRequired={setupRequired}
         initialError={sessionError}
       />
     );

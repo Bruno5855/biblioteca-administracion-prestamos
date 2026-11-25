@@ -4,9 +4,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class SolicitudPrestamoAltaDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     socio_id: int = Field(gt=0)
     ejemplar_id: int = Field(gt=0)
-    creador_id: int = Field(gt=0)
     retiro_id: int = Field(gt=0)
 
 

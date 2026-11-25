@@ -4,3 +4,6 @@ __pycache__/
 
 # Base de datos SQLite
 data/biblioteca.db
+
+# Clave de firma JWT local
+.jwt_secret

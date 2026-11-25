@@ -1,5 +1,4 @@
 from collections.abc import Generator
-import os
 from pathlib import Path
 import sqlite3
 
@@ -8,7 +7,6 @@ from sqlalchemy import URL, Connection, Engine, create_engine, event, inspect
 from sqlalchemy.orm import Session, sessionmaker
 
 from .models import Base
-from .security import password_hasher
 
 BACKEND_DIR = Path(__file__).resolve().parent
 DATABASE_PATH = BACKEND_DIR / "data" / "biblioteca.db"
@@ -33,40 +31,17 @@ def inicializar_base_de_datos(
     Base.metadata.create_all(engine)
     _migrar_reservas(engine)
     _migrar_prestamos(engine)
+    _migrar_auth_sessions(engine)
     script = DATA_SQL_PATH.read_text(encoding="utf-8")
     with engine.begin() as connection:
         _ejecutar_script(connection, script)
-    _configurar_passwords_demo(engine)
 
     return engine
 
 
-def _configurar_passwords_demo(engine: Engine) -> None:
-    cuentas = (
-        ("DEMO_ADMIN_PASSWORD", 1, "admin_demo"),
-        ("DEMO_OPERATOR_PASSWORD", 2, "operador_demo"),
-    )
+def _migrar_auth_sessions(engine: Engine) -> None:
     with engine.begin() as connection:
-        for variable, usuario_id, nombre_usuario in cuentas:
-            contraseña = os.getenv(variable)
-            if not contraseña:
-                continue
-            resultado = connection.exec_driver_sql(
-                "SELECT hash_clave FROM usuarios "
-                "WHERE id = ? AND nombre_usuario = ?",
-                (usuario_id, nombre_usuario),
-            ).first()
-            if resultado is None or not str(resultado[0]).startswith(
-                "hash_de_prueba_"
-            ):
-                continue
-            if len(contraseña) < 8:
-                raise ValueError(f"{variable} debe tener al menos 8 caracteres")
-            connection.exec_driver_sql(
-                "UPDATE usuarios SET hash_clave = ? "
-                "WHERE id = ? AND nombre_usuario = ?",
-                (password_hasher.hash(contraseña), usuario_id, nombre_usuario),
-            )
+        connection.exec_driver_sql("DROP TABLE IF EXISTS auth_sessions")
 
 
 def _migrar_reservas(engine: Engine) -> None:

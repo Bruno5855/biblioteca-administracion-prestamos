@@ -8,21 +8,26 @@ export class ApiError extends Error {
   }
 }
 
-let currentOperator = null;
+const ACCESS_TOKEN_KEY = 'tpdao_access_token';
 let onUnauthorized = () => {};
 
 /**
- * Cliente HTTP para los endpoints REST del backend FastAPI.
+ * Cliente HTTP Bearer para los endpoints REST del backend FastAPI.
  */
 async function request(endpoint, options = {}) {
   const url = `${APP_CONFIG.API_BASE_URL}${endpoint}`;
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(options.headers || {}),
+  };
+  const token = sessionStorage.getItem(ACCESS_TOKEN_KEY);
+  if (token && endpoint !== '/auth/login') {
+    headers.Authorization = `Bearer ${token}`;
+  }
   const config = {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-    credentials: 'include',
     ...options,
+    headers,
+    credentials: 'omit',
   };
 
   const response = await fetch(url, config);
@@ -35,11 +40,9 @@ async function request(endpoint, options = {}) {
       // ignore json parse error
     }
     const error = new ApiError(detail, response.status);
-    if (
-      response.status === 401 &&
-      !['/auth/login', '/auth/me', '/auth/logout'].includes(endpoint)
-    ) {
-      onUnauthorized();
+    if (response.status === 401 && endpoint !== '/auth/login') {
+      sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+      onUnauthorized(error);
     }
     throw error;
   }
@@ -57,10 +60,12 @@ export const apiClient = {
   patch: (endpoint, body) =>
     request(endpoint, { method: 'PATCH', body: JSON.stringify(body) }),
   delete: (endpoint) => request(endpoint, { method: 'DELETE' }),
-  setOperator: (operator) => {
-    currentOperator = operator;
+  getAccessToken: () => sessionStorage.getItem(ACCESS_TOKEN_KEY),
+  setAccessToken: (token) => {
+    if (token) sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
+    else sessionStorage.removeItem(ACCESS_TOKEN_KEY);
   },
-  getOperator: () => currentOperator,
+  clearAccessToken: () => sessionStorage.removeItem(ACCESS_TOKEN_KEY),
   setOnUnauthorized: (callback) => {
     onUnauthorized = callback;
   },

@@ -4,9 +4,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class DevolucionAltaDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     prestamo_id: int | None = Field(default=None, gt=0)
     sede_recepcion_id: int = Field(gt=0)
-    responsable_id: int = Field(gt=0)
     condicion: str = Field(min_length=1, max_length=100)
     observacion: str = Field(default="", max_length=500)
 

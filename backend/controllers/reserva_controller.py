@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from ..auth import get_current_operator
 from ..database import obtener_session
 from ..dtos.reserva_alta_dto import ReservaAltaDTO
 from ..dtos.reserva_dto import ReservaDTO
-from ..dtos.reserva_retiro_dto import ReservaRetiroDTO
+from ..models import Usuario
 from ..services.reserva_service import build_reserva_service
 
 router = APIRouter(prefix="/api/reservas", tags=["Reservas"])
@@ -18,8 +19,9 @@ router = APIRouter(prefix="/api/reservas", tags=["Reservas"])
 def create(
     datos: ReservaAltaDTO,
     session: Session = Depends(obtener_session),
+    operador: Usuario = Depends(get_current_operator),
 ) -> ReservaDTO:
-    reserva = build_reserva_service(session).create(datos)
+    reserva = build_reserva_service(session).create(datos, operador.id)
     return ReservaDTO.model_validate(reserva)
 
 
@@ -45,12 +47,12 @@ def get_by_id(
 @router.post("/{reserva_id}/retirar", response_model=ReservaDTO)
 def withdraw(
     reserva_id: int,
-    datos: ReservaRetiroDTO,
     session: Session = Depends(obtener_session),
+    operador: Usuario = Depends(get_current_operator),
 ) -> ReservaDTO:
     reserva = build_reserva_service(session).withdraw(
         reserva_id,
-        datos.responsable_entrega_id,
+        operador.id,
     )
     return ReservaDTO.model_validate(reserva)
 

@@ -19,6 +19,7 @@ from .controllers.socio_controller import router as socio_router
 from .controllers.solicitud_prestamo_controller import router as solicitud_prestamo_router
 from .database import inicializar_base_de_datos
 from .auth import get_current_operator
+from .security import get_jwt_secret
 from .services.exceptions import ConflictError
 from .services.reserva_service import build_reserva_service
 
@@ -32,6 +33,7 @@ def _exception_response(error: Exception, status_code: int) -> JSONResponse:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    get_jwt_secret()
     engine = inicializar_base_de_datos()
     app.state.session_factory = sessionmaker(
         bind=engine,
@@ -60,7 +62,6 @@ FRONTEND_ORIGINS = {
 app.add_middleware(
     CORSMiddleware,
     allow_origins=sorted(FRONTEND_ORIGINS),
-    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )

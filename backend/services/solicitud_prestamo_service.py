@@ -29,7 +29,11 @@ class SolicitudPrestamoService:
         self.socio_repository = socio_repository
         self.usuario_repository = usuario_repository
 
-    def create(self, datos: SolicitudPrestamoAltaDTO) -> SolicitudPrestamoDTO:
+    def create(
+        self,
+        datos: SolicitudPrestamoAltaDTO,
+        creador_id: int,
+    ) -> SolicitudPrestamoDTO:
         socio = self.socio_repository.get_by_id(datos.socio_id)
         if socio is None:
             raise LookupError(f"No existe un socio con id {datos.socio_id}")
@@ -80,11 +84,11 @@ class SolicitudPrestamoService:
                     "tiene prioridad sobre la solicitud interbibliotecaria"
                 )
 
-        creador = self.usuario_repository.get_by_id(datos.creador_id)
+        creador = self.usuario_repository.get_by_id(creador_id)
         if creador is None:
-            raise LookupError(f"No existe un usuario con id {datos.creador_id}")
+            raise LookupError(f"No existe un usuario con id {creador_id}")
         if not creador.activo:
-            raise ConflictError(f"El usuario {datos.creador_id} no está activo")
+            raise ConflictError(f"El usuario {creador_id} no está activo")
 
         operaciones_activas = self.repository.contar_operaciones_activas(socio.id)
         if operaciones_activas >= 3:

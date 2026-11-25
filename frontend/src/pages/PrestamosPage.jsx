@@ -480,8 +480,7 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
                             gap: 4,
                           }}
                         >
-                          <AlertCircle size={12} /> {dias}d atraso ($
-                          {PrestamoExpert.calcularMulta(p)})
+                          <AlertCircle size={12} /> {dias} día(s) de atraso
                         </div>
                       )}
                     </td>

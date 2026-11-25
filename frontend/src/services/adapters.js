@@ -62,7 +62,7 @@ export const DataAdapters = {
       fecha_limite_retiro: raw.fecha_limite_retiro ?? null,
       socio_id: Number(raw.socio_id),
       libro_id: Number(raw.libro_id),
-      creador_id: Number(raw.creador_id ?? 1),
+      creador_id: Number(raw.creador_id),
       sede_retiro_id: Number(raw.sede_retiro_id),
       ejemplar_id: raw.ejemplar_id ? Number(raw.ejemplar_id) : null,
     };
@@ -77,7 +77,7 @@ export const DataAdapters = {
       inicio_disponibilidad: raw.inicio_disponibilidad ?? null,
       socio_id: Number(raw.socio_id),
       libro_id: Number(raw.libro_id),
-      creador_id: Number(raw.creador_id ?? 1),
+      creador_id: Number(raw.creador_id),
       ejemplar_id: raw.ejemplar_id ? Number(raw.ejemplar_id) : null,
       reserva_id: raw.reserva_id ? Number(raw.reserva_id) : null,
       origen_id: Number(raw.origen_id),
@@ -95,7 +95,7 @@ export const DataAdapters = {
       condicion_devolucion: raw.condicion_devolucion ?? null,
       observaciones_devolucion: raw.observaciones_devolucion ?? '',
       solicitud_id: Number(raw.solicitud_id),
-      responsable_entrega_id: Number(raw.responsable_entrega_id ?? 1),
+      responsable_entrega_id: Number(raw.responsable_entrega_id),
       responsable_devolucion_id: raw.responsable_devolucion_id
         ? Number(raw.responsable_devolucion_id)
         : null,
@@ -108,7 +108,7 @@ export const DataAdapters = {
       numero: String(raw.numero ?? ''),
       origen_id: Number(raw.origen_id),
       destino_id: Number(raw.destino_id),
-      creador_id: Number(raw.creador_id ?? 1),
+      creador_id: Number(raw.creador_id),
       estado_actual: raw.estado_actual ?? 'Creado',
       tipo: raw.tipo ?? (String(raw.numero ?? '').toUpperCase().startsWith('RET-') ? 'RETORNO' : 'IDA'),
       detalles: Array.isArray(raw.detalles) ? raw.detalles : [],

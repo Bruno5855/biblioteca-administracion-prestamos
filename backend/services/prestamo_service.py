@@ -3,7 +3,6 @@ from datetime import date, datetime, timedelta
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..dtos.prestamo_alta_dto import (
-    EntregaSolicitudAltaDTO,
     PrestamoAltaDTO,
     PrestamoAltaRespuestaDTO,
     PrestamoRegistradoDTO,
@@ -63,6 +62,7 @@ class PrestamoService(BaseService[Prestamo]):
     def registrar_prestamo(
         self,
         datos: PrestamoAltaDTO,
+        creador_id: int,
     ) -> PrestamoAltaRespuestaDTO:
         if datos.tipo != "LOCAL":
             raise ConflictError(
@@ -120,11 +120,11 @@ class PrestamoService(BaseService[Prestamo]):
                 "Los remitos solo se generan para solicitudes interbibliotecarias"
             )
 
-        creador = self.usuario_repository.get_by_id(datos.creador_id)
+        creador = self.usuario_repository.get_by_id(creador_id)
         if creador is None:
-            raise LookupError(f"No existe un usuario con id {datos.creador_id}")
+            raise LookupError(f"No existe un usuario con id {creador_id}")
         if not creador.activo:
-            raise ConflictError(f"El usuario {datos.creador_id} no está activo")
+            raise ConflictError(f"El usuario {creador_id} no está activo")
 
         if (
             self.solicitud_repository.contar_operaciones_activas(socio.id)
@@ -242,7 +242,7 @@ class PrestamoService(BaseService[Prestamo]):
     def entregar_solicitud_interbibliotecaria(
         self,
         solicitud_id: int,
-        datos: EntregaSolicitudAltaDTO,
+        responsable_id: int,
     ) -> PrestamoRegistradoDTO:
         solicitud = self.solicitud_repository.get_by_id(solicitud_id)
         if solicitud is None:
@@ -294,10 +294,10 @@ class PrestamoService(BaseService[Prestamo]):
                 "antes de retirar el préstamo"
             )
 
-        responsable = self.usuario_repository.get_by_id(datos.responsable_id)
+        responsable = self.usuario_repository.get_by_id(responsable_id)
         if responsable is None:
             raise LookupError(
-                f"No existe el usuario responsable {datos.responsable_id}"
+                f"No existe el usuario responsable {responsable_id}"
             )
         if not responsable.activo:
             raise ConflictError("El usuario responsable está inactivo")
@@ -327,7 +327,11 @@ class PrestamoService(BaseService[Prestamo]):
             vence_fecha=prestamo.vence_fecha,
         )
 
-    def registrar_devolucion(self, datos: DevolucionAltaDTO) -> DevolucionDTO:
+    def registrar_devolucion(
+        self,
+        datos: DevolucionAltaDTO,
+        responsable_id: int,
+    ) -> DevolucionDTO:
         if datos.prestamo_id is None:
             raise ValueError("Debe indicar el préstamo a devolver")
 
@@ -358,7 +362,7 @@ class PrestamoService(BaseService[Prestamo]):
                 "El socio debe devolver el ejemplar en la sede donde retiró"
             )
 
-        responsable = self.usuario_repository.get_by_id(datos.responsable_id)
+        responsable = self.usuario_repository.get_by_id(responsable_id)
         if responsable is None:
             raise LookupError("No existe el usuario responsable")
         if not responsable.activo:

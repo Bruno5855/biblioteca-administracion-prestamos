@@ -1,9 +1,5 @@
 import React, { useState } from 'react';
-<<<<<<< HEAD
-import { Bell, Menu, CheckCheck, Trash2 } from 'lucide-react';
-=======
-import { Bell, Menu, RotateCcw, CheckCheck, Trash2, LogOut } from 'lucide-react';
->>>>>>> origin/develop-usuarios
+import { Bell, Menu, CheckCheck, Trash2, LogOut } from 'lucide-react';
 import { useNotificationObserver } from '../../controllers/useObserverSubscriptions';
 import { NAV_ITEMS } from './Sidebar';
 

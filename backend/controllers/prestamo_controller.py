@@ -1,14 +1,15 @@
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
+from ..auth import get_current_operator
 from ..database import obtener_session
 from ..dtos.prestamo_alta_dto import (
-    EntregaSolicitudAltaDTO,
     PrestamoAltaDTO,
     PrestamoAltaRespuestaDTO,
     PrestamoRegistradoDTO,
 )
 from ..dtos.prestamo_dto import DevolucionAltaDTO, DevolucionDTO
+from ..models import Usuario
 from ..repositories.ejemplar_repository import EjemplarRepository
 from ..repositories.libro_repository import LibroRepository
 from ..repositories.prestamo_repository import PrestamoRepository
@@ -47,8 +48,9 @@ def _get_service(session: Session = Depends(obtener_session)) -> PrestamoService
 def create(
     datos: PrestamoAltaDTO,
     service: PrestamoService = Depends(_get_service),
+    operador: Usuario = Depends(get_current_operator),
 ) -> PrestamoAltaRespuestaDTO:
-    return service.registrar_prestamo(datos)
+    return service.registrar_prestamo(datos, operador.id)
 
 
 @router.get("/activos")
@@ -93,10 +95,13 @@ def get_all(service: PrestamoService = Depends(_get_service)) -> list[dict]:
 )
 def entregar_solicitud_interbibliotecaria(
     solicitud_id: int,
-    datos: EntregaSolicitudAltaDTO,
     service: PrestamoService = Depends(_get_service),
+    operador: Usuario = Depends(get_current_operator),
 ) -> PrestamoRegistradoDTO:
-    return service.entregar_solicitud_interbibliotecaria(solicitud_id, datos)
+    return service.entregar_solicitud_interbibliotecaria(
+        solicitud_id,
+        operador.id,
+    )
 
 
 @router.post("/{prestamo_id}/devolucion", response_model=DevolucionDTO)
@@ -104,8 +109,9 @@ def registrar_devolucion(
     prestamo_id: int,
     datos: DevolucionAltaDTO,
     service: PrestamoService = Depends(_get_service),
+    operador: Usuario = Depends(get_current_operator),
 ) -> DevolucionDTO:
     datos_con_prestamo = datos.model_copy(
         update={"prestamo_id": prestamo_id}
     )
-    return service.registrar_devolucion(datos_con_prestamo)
+    return service.registrar_devolucion(datos_con_prestamo, operador.id)

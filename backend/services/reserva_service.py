@@ -41,7 +41,7 @@ class ReservaService(BaseService[Reserva]):
     def session(self) -> Session:
         return self.repository.session
 
-    def create(self, datos: ReservaAltaDTO) -> Reserva:
+    def create(self, datos: ReservaAltaDTO, creador_id: int) -> Reserva:
         self.regularize_expired_reservations()
         socio = self.socio_repository.get_by_id(datos.socio_id)
         if socio is None:
@@ -53,10 +53,10 @@ class ReservaService(BaseService[Reserva]):
         if libro is None or not libro.activo:
             raise LookupError(f"No existe un libro activo con id {datos.libro_id}")
 
-        creador = self.usuario_repository.get_by_id(datos.creador_id)
+        creador = self.usuario_repository.get_by_id(creador_id)
         if creador is None or not creador.activo:
             raise LookupError(
-                f"No existe un usuario activo con id {datos.creador_id}"
+                f"No existe un usuario activo con id {creador_id}"
             )
 
         if self.sede_repository.get_active_by_id(datos.sede_retiro_id) is None:
@@ -98,7 +98,7 @@ class ReservaService(BaseService[Reserva]):
                 estado="ACTIVA",
                 socio_id=datos.socio_id,
                 libro_id=datos.libro_id,
-                creador_id=datos.creador_id,
+                creador_id=creador.id,
                 sede_retiro_id=datos.sede_retiro_id,
             )
         )

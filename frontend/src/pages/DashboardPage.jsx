@@ -51,7 +51,7 @@ export function DashboardPage({ onNavigate }) {
         <KpiCard
           label="Préstamos Activos"
           value={prestamosActivos.length}
-          hint={`${prestamosVencidos.length} vencido(s) con multa`}
+          hint={`${prestamosVencidos.length} vencido(s) requieren regularización`}
           icon={ArrowLeftRight}
           tone={prestamosVencidos.length > 0 ? 'danger' : 'info'}
         />
@@ -212,7 +212,7 @@ export function DashboardPage({ onNavigate }) {
                           {p.vence_fecha}
                           {dias > 0 && (
                             <div style={{ fontSize: '0.73rem', color: '#dc2626', fontWeight: 600 }}>
-                              +{dias} día(s) atraso (${PrestamoExpert.calcularMulta(p)})
+                              +{dias} día(s) de atraso
                             </div>
                           )}
                         </td>

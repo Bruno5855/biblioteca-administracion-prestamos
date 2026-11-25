@@ -35,7 +35,7 @@ class RemitoService:
         self.solicitud_repository = solicitud_repository
         self.reserva_service = reserva_service
 
-    def create(self, datos: RemitoAltaDTO) -> RemitoDTO:
+    def create(self, datos: RemitoAltaDTO, creador_id: int) -> RemitoDTO:
         numero = datos.numero
         if self.remito_repository.get_by_numero(numero) is not None:
             raise ConflictError("Ya existe un remito con ese número")
@@ -54,7 +54,7 @@ class RemitoService:
         if len(set(datos.solicitud_ids)) != len(datos.solicitud_ids):
             raise ValueError("No se puede incluir dos veces la misma solicitud")
 
-        creador = self.usuario_repository.get_by_id(datos.creador_id)
+        creador = self.usuario_repository.get_by_id(creador_id)
         if creador is None or not creador.activo:
             raise LookupError("No existe un usuario creador activo")
 
@@ -220,8 +220,8 @@ class RemitoService:
             raise LookupError("Remito no encontrado")
 
         usuario = self.usuario_repository.get_by_id(usuario_id)
-        if usuario is None:
-            raise LookupError("No existe el usuario")
+        if usuario is None or not usuario.activo:
+            raise LookupError("No existe un usuario activo")
 
         if require_details and not remito.detalles:
             raise ConflictError("No se puede empaquetar un remito sin ejemplares")

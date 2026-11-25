@@ -25,9 +25,6 @@ export function DevolucionesPage() {
   const diasAtraso = prestamoSeleccionado
     ? PrestamoExpert.diasAtraso(prestamoSeleccionado)
     : 0;
-  const multaCalculada = prestamoSeleccionado
-    ? PrestamoExpert.calcularMulta(prestamoSeleccionado)
-    : 0;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -93,9 +90,6 @@ export function DevolucionesPage() {
                 <AlertTriangle size={16} />
                 <span>Préstamo con {diasAtraso} día(s) de atraso</span>
               </div>
-              <div>
-                Multa acumulada estimada: <strong>${multaCalculada.toLocaleString('es-AR')}</strong>
-              </div>
             </div>
           )}
 
@@ -150,7 +144,6 @@ export function DevolucionesPage() {
                   <th>Material / Ejemplar</th>
                   <th>Socio</th>
                   <th>Vencimiento</th>
-                  <th>Multa</th>
                   <th>Estado</th>
                   <th>Acción</th>
                 </tr>
@@ -158,7 +151,7 @@ export function DevolucionesPage() {
               <tbody>
                 {prestamosActivos.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="empty-state">
+                    <td colSpan={6} className="empty-state">
                       No hay préstamos pendientes de devolución.
                     </td>
                   </tr>
@@ -171,7 +164,6 @@ export function DevolucionesPage() {
                       : null;
                     const socio = sol ? maps.socioById.get(sol.socio_id) : null;
                     const estado = PrestamoExpert.obtenerEstadoPrestamo(p);
-                    const multa = PrestamoExpert.calcularMulta(p);
 
                     return (
                       <tr
@@ -187,15 +179,6 @@ export function DevolucionesPage() {
                           {socio ? `${socio.nombre} ${socio.apellido}` : '—'}
                         </td>
                         <td>{p.vence_fecha}</td>
-                        <td>
-                          {multa > 0 ? (
-                            <strong style={{ color: '#dc2626' }}>
-                              ${multa.toLocaleString('es-AR')}
-                            </strong>
-                          ) : (
-                            '$0'
-                          )}
-                        </td>
                         <td>
                           <StatusBadge status={estado} />
                         </td>

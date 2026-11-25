@@ -40,7 +40,7 @@ export function ReportesPage() {
     [data.remitos]
   );
 
-  // Reporte 2: Préstamos vencidos y multas acumuladas
+  // Reporte 2: Préstamos vencidos y días de atraso
   const prestamosVencidos = useMemo(
     () =>
       prestamosActivos
@@ -48,12 +48,9 @@ export function ReportesPage() {
         .map((p) => ({
           ...p,
           diasAtraso: PrestamoExpert.diasAtraso(p),
-          multa: PrestamoExpert.calcularMulta(p),
         })),
     [prestamosActivos]
   );
-
-  const totalMultas = prestamosVencidos.reduce((acc, p) => acc + p.multa, 0);
 
   // Reporte 3: Libros más solicitados para préstamos inter-sedes
   const topLibrosInterSedes = useMemo(() => {
@@ -143,9 +140,9 @@ export function ReportesPage() {
           tone="primary"
         />
         <KpiCard
-          label="Multas Acumuladas"
-          value={`$${totalMultas.toLocaleString('es-AR')}`}
-          hint={`${prestamosVencidos.length} préstamo(s) vencido(s)`}
+          label="Préstamos Vencidos"
+          value={prestamosVencidos.length}
+          hint="Requieren regularización para habilitar nuevas operaciones"
           icon={AlertTriangle}
           tone="danger"
         />
@@ -220,19 +217,19 @@ export function ReportesPage() {
         </section>
       </div>
 
-      {/* Reporte 2: Préstamos vencidos y multas acumuladas */}
+      {/* Reporte 2: Préstamos vencidos y días de atraso */}
       <section className="card">
         <div className="card-header">
           <div>
             <h2 className="card-title">
-              Reporte 2: Préstamos Vencidos y Multas Acumuladas
+              Reporte 2: Préstamos Vencidos y Días de Atraso
             </h2>
             <p className="card-subtitle">
-              Detalle de socios con atraso y monto acumulado a regularizar.
+              Detalle de socios con préstamos pendientes de regularización.
             </p>
           </div>
           <span className="badge badge-danger">
-            Total multas: ${totalMultas.toLocaleString('es-AR')}
+            {prestamosVencidos.length} préstamo(s) vencido(s)
           </span>
         </div>
 
@@ -245,13 +242,12 @@ export function ReportesPage() {
                 <th>Libro / Ejemplar</th>
                 <th>Fecha Vencimiento</th>
                 <th>Días de Atraso</th>
-                <th>Multa Acumulada</th>
               </tr>
             </thead>
             <tbody>
               {prestamosVencidos.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="empty-state">
+                  <td colSpan={5} className="empty-state">
                     No existen préstamos vencidos actualmente.
                   </td>
                 </tr>
@@ -278,11 +274,6 @@ export function ReportesPage() {
                       <td>{p.vence_fecha}</td>
                       <td>
                         <strong style={{ color: '#dc2626' }}>{p.diasAtraso} días</strong>
-                      </td>
-                      <td>
-                        <strong style={{ color: '#dc2626' }}>
-                          ${p.multa.toLocaleString('es-AR')}
-                        </strong>
                       </td>
                     </tr>
                   );
