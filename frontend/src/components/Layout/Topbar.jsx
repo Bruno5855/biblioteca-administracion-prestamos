@@ -1,10 +1,15 @@
 import React, { useState } from 'react';
+<<<<<<< HEAD
 import { Bell, Menu, CheckCheck, Trash2 } from 'lucide-react';
+=======
+import { Bell, Menu, RotateCcw, CheckCheck, Trash2, LogOut } from 'lucide-react';
+>>>>>>> origin/develop-usuarios
 import { useNotificationObserver } from '../../controllers/useObserverSubscriptions';
 import { NAV_ITEMS } from './Sidebar';
 
-export function Topbar({ activeView, onOpenSidebar }) {
+export function Topbar({ activeView, onOpenSidebar, operator, onLogout }) {
   const [openNotif, setOpenNotif] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
   const { notifications, unreadCount, markAllAsRead, clearHistory } =
     useNotificationObserver();
   const currentItem = NAV_ITEMS.find((i) => i.id === activeView);
@@ -25,6 +30,23 @@ export function Topbar({ activeView, onOpenSidebar }) {
       </div>
 
       <div className="topbar-right">
+        <span className="topbar-operator">{operator?.nombre_usuario}</span>
+        <button
+          className="btn btn-outline btn-sm"
+          onClick={async () => {
+            setLogoutError('');
+            try {
+              await onLogout();
+            } catch (error) {
+              setLogoutError(error.message);
+            }
+          }}
+          title="Cerrar sesión"
+        >
+          <LogOut size={14} />
+          <span>Cerrar sesión</span>
+        </button>
+        {logoutError && <span className="login-error">{logoutError}</span>}
         <button
           className="btn btn-outline btn-sm"
           style={{ position: 'relative' }}

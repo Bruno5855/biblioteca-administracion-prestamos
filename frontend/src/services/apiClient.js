@@ -1,5 +1,16 @@
 import { APP_CONFIG } from '../config/appConfig';
 
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+let currentOperator = null;
+let onUnauthorized = () => {};
+
 /**
  * Cliente HTTP para los endpoints REST del backend FastAPI.
  */
@@ -10,6 +21,7 @@ async function request(endpoint, options = {}) {
       'Content-Type': 'application/json',
       ...(options.headers || {}),
     },
+    credentials: 'include',
     ...options,
   };
 
@@ -22,7 +34,14 @@ async function request(endpoint, options = {}) {
     } catch {
       // ignore json parse error
     }
-    throw new Error(detail);
+    const error = new ApiError(detail, response.status);
+    if (
+      response.status === 401 &&
+      !['/auth/login', '/auth/me', '/auth/logout'].includes(endpoint)
+    ) {
+      onUnauthorized();
+    }
+    throw error;
   }
 
   if (response.status === 204) return null;
@@ -38,4 +57,11 @@ export const apiClient = {
   patch: (endpoint, body) =>
     request(endpoint, { method: 'PATCH', body: JSON.stringify(body) }),
   delete: (endpoint) => request(endpoint, { method: 'DELETE' }),
+  setOperator: (operator) => {
+    currentOperator = operator;
+  },
+  getOperator: () => currentOperator,
+  setOnUnauthorized: (callback) => {
+    onUnauthorized = callback;
+  },
 };

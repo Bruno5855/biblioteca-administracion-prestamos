@@ -31,7 +31,7 @@ export const NAV_ITEMS = [
   { id: 'reportes', label: '9. Reportes y Analítica', icon: BarChart3, section: 'Inteligencia' },
 ];
 
-export function Sidebar({ activeView, onSelectView, isOpen, onClose }) {
+export function Sidebar({ activeView, onSelectView, isOpen, onClose, operator }) {
   const { data } = useBibliotecaController();
 
   const vencidosCount = data.prestamos.filter((p) => PrestamoExpert.estaVencido(p)).length;
@@ -107,7 +107,11 @@ export function Sidebar({ activeView, onSelectView, isOpen, onClose }) {
             <Globe size={13} />
             Modo API REST
           </div>
+<<<<<<< HEAD
           <div>Operador: #{APP_CONFIG.OPERADOR_ID}</div>
+=======
+          <div>Operador: {operator?.nombre_usuario}</div>
+>>>>>>> origin/develop-usuarios
         </div>
       </aside>
     </>
