@@ -1,4 +1,5 @@
 from .base import Base
+from .auth_session import AuthSession
 from .cambio_estado_remito import CambioEstadoRemito
 from .detalle_remito import DetalleRemito
 from .ejemplar import Ejemplar
@@ -14,6 +15,7 @@ from .usuario import Usuario
 
 __all__ = [
     "Base",
+    "AuthSession",
     "CambioEstadoRemito",
     "DetalleRemito",
     "Ejemplar",

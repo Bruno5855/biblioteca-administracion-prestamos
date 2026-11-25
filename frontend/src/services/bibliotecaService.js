@@ -1,5 +1,5 @@
 import { APP_CONFIG } from '../config/appConfig';
-import { apiClient } from './apiClient';
+import { ApiError, apiClient } from './apiClient';
 import { DataAdapters } from './adapters';
 import { createInitialMockData } from './mockData';
 import { ESTADOS_REMITO } from '../domain/RemitoExpert';
@@ -45,12 +45,21 @@ async function withFallback(apiFn, mockFn) {
   try {
     return await apiFn();
   } catch (err) {
+    if (err instanceof ApiError && err.status === 401) {
+      throw err;
+    }
     console.warn(
       '[bibliotecaService] Endpoint REST no disponible, usando fallback Mock:',
       err.message
     );
     return mockFn();
   }
+}
+
+function operadorActualId() {
+  const operator = apiClient.getOperator();
+  if (!operator) throw new Error('No hay un operador autenticado.');
+  return operator.id;
 }
 
 export const bibliotecaService = {
@@ -317,7 +326,7 @@ export const bibliotecaService = {
         inicio_disponibilidad: tipo === 'LOCAL' ? now : null,
         socio_id,
         libro_id,
-        creador_id: APP_CONFIG.OPERADOR_ACTUAL.id,
+        creador_id: operadorActualId(),
         ejemplar_id,
         reserva_id,
         origen_id,
@@ -334,7 +343,7 @@ export const bibliotecaService = {
         condicion_devolucion: null,
         observaciones_devolucion: '',
         solicitud_id: solicitud.id,
-        responsable_entrega_id: APP_CONFIG.OPERADOR_ACTUAL.id,
+        responsable_entrega_id: operadorActualId(),
         responsable_devolucion_id: null,
       });
       db.prestamos.unshift(prestamo);
@@ -362,7 +371,7 @@ export const bibliotecaService = {
           numero: num,
           origen_id,
           destino_id: retiro_id,
-          creador_id: APP_CONFIG.OPERADOR_ACTUAL.id,
+          creador_id: operadorActualId(),
           estado_actual: ESTADOS_REMITO.CREADO,
           detalles: [{ id: Date.now(), remito_id: remId, solicitud_id: solicitud.id }],
           cambios_estado: [
@@ -371,7 +380,7 @@ export const bibliotecaService = {
               fecha_hora_inicio: now,
               fecha_hora_fin: null,
               remito_id: remId,
-              usuario_id: APP_CONFIG.OPERADOR_ACTUAL.id,
+              usuario_id: operadorActualId(),
               estado: ESTADOS_REMITO.CREADO,
             },
           ],
@@ -393,7 +402,7 @@ export const bibliotecaService = {
       origen_id,
       retiro_id,
       vence_fecha,
-      creador_id: APP_CONFIG.OPERADOR_ACTUAL.id,
+      creador_id: operadorActualId(),
       reserva_id,
       generarRemito,
       numeroRemito,
@@ -417,7 +426,7 @@ export const bibliotecaService = {
         prestamo.fecha_devolucion = now;
         prestamo.condicion_devolucion = condicion_devolucion;
         prestamo.observaciones_devolucion = observaciones_devolucion || '';
-        prestamo.responsable_devolucion_id = APP_CONFIG.OPERADOR_ACTUAL.id;
+        prestamo.responsable_devolucion_id = operadorActualId();
 
         const solicitud = db.solicitudes_prestamo.find(
           (s) => s.id === prestamo.solicitud_id
@@ -459,7 +468,7 @@ export const bibliotecaService = {
           estado: 'ACTIVA',
           creado: new Date().toISOString(),
           inicio_disponibilidad: null,
-          creador_id: APP_CONFIG.OPERADOR_ACTUAL.id,
+          creador_id: operadorActualId(),
         });
         db.reservas.unshift(nueva);
         saveMockStore(db);
@@ -507,7 +516,7 @@ export const bibliotecaService = {
           numero: numero.trim(),
           origen_id: Number(origen_id),
           destino_id: Number(destino_id),
-          creador_id: APP_CONFIG.OPERADOR_ACTUAL.id,
+          creador_id: operadorActualId(),
           estado_actual: ESTADOS_REMITO.CREADO,
           detalles: solicitud_ids.map((sid, idx) => ({
             id: Date.now() + idx,
@@ -520,7 +529,7 @@ export const bibliotecaService = {
               fecha_hora_inicio: now,
               fecha_hora_fin: null,
               remito_id: remId,
-              usuario_id: APP_CONFIG.OPERADOR_ACTUAL.id,
+              usuario_id: operadorActualId(),
               estado: ESTADOS_REMITO.CREADO,
             },
           ],
@@ -553,7 +562,7 @@ export const bibliotecaService = {
           fecha_hora_inicio: now,
           fecha_hora_fin: null,
           remito_id: remito.id,
-          usuario_id: APP_CONFIG.OPERADOR_ACTUAL.id,
+          usuario_id: operadorActualId(),
           estado: nuevoEstado,
         });
 

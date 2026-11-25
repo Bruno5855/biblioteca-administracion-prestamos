@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Bell, Menu, RotateCcw, CheckCheck, Trash2 } from 'lucide-react';
+import { Bell, Menu, RotateCcw, CheckCheck, Trash2, LogOut } from 'lucide-react';
 import { useNotificationObserver } from '../../controllers/useObserverSubscriptions';
 import { useBibliotecaController } from '../../controllers/BibliotecaContext';
 import { NAV_ITEMS } from './Sidebar';
 
-export function Topbar({ activeView, onOpenSidebar }) {
+export function Topbar({ activeView, onOpenSidebar, operator, onLogout }) {
   const [openNotif, setOpenNotif] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
   const { notifications, unreadCount, markAllAsRead, clearHistory } =
     useNotificationObserver();
   const { resetDemoData } = useBibliotecaController();
@@ -28,6 +29,23 @@ export function Topbar({ activeView, onOpenSidebar }) {
       </div>
 
       <div className="topbar-right">
+        <span className="topbar-operator">{operator?.nombre_usuario}</span>
+        <button
+          className="btn btn-outline btn-sm"
+          onClick={async () => {
+            setLogoutError('');
+            try {
+              await onLogout();
+            } catch (error) {
+              setLogoutError(error.message);
+            }
+          }}
+          title="Cerrar sesión"
+        >
+          <LogOut size={14} />
+          <span>Cerrar sesión</span>
+        </button>
+        {logoutError && <span className="login-error">{logoutError}</span>}
         <button
           className="btn btn-outline btn-sm"
           onClick={resetDemoData}

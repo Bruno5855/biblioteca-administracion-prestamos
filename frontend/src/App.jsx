@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BibliotecaProvider } from './controllers/BibliotecaContext';
 import { Sidebar } from './components/Layout/Sidebar';
 import { Topbar } from './components/Layout/Topbar';
@@ -14,8 +14,10 @@ import { DisponibilidadPage } from './pages/DisponibilidadPage';
 import { ReservasPage } from './pages/ReservasPage';
 import { DevolucionesPage } from './pages/DevolucionesPage';
 import { ReportesPage } from './pages/ReportesPage';
+import { LoginPage } from './pages/LoginPage';
+import { apiClient } from './services/apiClient';
 
-function AppShell() {
+function AppShell({ operator, onLogout }) {
   const [activeView, setActiveView] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [prefillEjemplarId, setPrefillEjemplarId] = useState(null);
@@ -66,6 +68,7 @@ function AppShell() {
   return (
     <div className="app-shell">
       <Sidebar
+        operator={operator}
         activeView={activeView}
         onSelectView={(view) => {
           setPrefillEjemplarId(null);
@@ -80,6 +83,8 @@ function AppShell() {
         <Topbar
           activeView={activeView}
           onOpenSidebar={() => setSidebarOpen(true)}
+          operator={operator}
+          onLogout={onLogout}
         />
         <main className="page-content">{renderPage()}</main>
       </div>
@@ -90,9 +95,92 @@ function AppShell() {
 }
 
 export default function App() {
+  const [operator, setOperator] = useState(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [sessionError, setSessionError] = useState('');
+  const [setupRequired, setSetupRequired] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    apiClient.setOnUnauthorized(() => {
+      apiClient.setOperator(null);
+      setOperator(null);
+    });
+
+    apiClient.get('/auth/me')
+      .then((authenticatedOperator) => {
+        if (!active) return;
+        apiClient.setOperator(authenticatedOperator);
+        setOperator(authenticatedOperator);
+      })
+      .catch(async (error) => {
+        if (!active) return;
+        apiClient.setOperator(null);
+        setOperator(null);
+        if (error.status === 401) {
+          try {
+            const setupStatus = await apiClient.get('/auth/setup-status');
+            if (active) {
+              setSetupRequired(setupStatus.configuracion_requerida);
+            }
+          } catch {
+            if (active) setSessionError('No se pudo verificar la sesión.');
+          }
+        } else {
+          setSessionError(
+            'No se pudo verificar la sesión.',
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setCheckingSession(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function login(credentials) {
+    const authenticatedOperator = await apiClient.post('/auth/login', credentials);
+    apiClient.setOperator(authenticatedOperator);
+    setSessionError('');
+    setSetupRequired(false);
+    setOperator(authenticatedOperator);
+  }
+
+  async function setupAdmin(credentials) {
+    const authenticatedOperator = await apiClient.post('/auth/setup', credentials);
+    apiClient.setOperator(authenticatedOperator);
+    setSessionError('');
+    setSetupRequired(false);
+    setOperator(authenticatedOperator);
+  }
+
+  async function logout() {
+    await apiClient.post('/auth/logout', {});
+    apiClient.setOperator(null);
+    setOperator(null);
+  }
+
+  if (checkingSession) {
+    return <main className="auth-loading">Verificando sesión...</main>;
+  }
+
+  if (!operator) {
+    return (
+      <LoginPage
+        onLogin={login}
+        onSetup={setupAdmin}
+        setupRequired={setupRequired}
+        initialError={sessionError}
+      />
+    );
+  }
+
   return (
     <BibliotecaProvider>
-      <AppShell />
+      <AppShell operator={operator} onLogout={logout} />
     </BibliotecaProvider>
   );
 }

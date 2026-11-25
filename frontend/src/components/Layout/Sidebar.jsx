@@ -32,7 +32,7 @@ export const NAV_ITEMS = [
   { id: 'reportes', label: '9. Reportes y Analítica', icon: BarChart3, section: 'Inteligencia' },
 ];
 
-export function Sidebar({ activeView, onSelectView, isOpen, onClose }) {
+export function Sidebar({ activeView, onSelectView, isOpen, onClose, operator }) {
   const { data } = useBibliotecaController();
 
   const vencidosCount = data.prestamos.filter((p) => PrestamoExpert.estaVencido(p)).length;
@@ -108,7 +108,7 @@ export function Sidebar({ activeView, onSelectView, isOpen, onClose }) {
             {APP_CONFIG.USE_MOCK_DATA ? <Database size={13} /> : <Globe size={13} />}
             {APP_CONFIG.USE_MOCK_DATA ? 'Modo Mock / Fallback' : 'Modo API REST'}
           </div>
-          <div>Operador: {APP_CONFIG.OPERADOR_ACTUAL.nombre_usuario}</div>
+          <div>Operador: {operator?.nombre_usuario}</div>
         </div>
       </aside>
     </>
