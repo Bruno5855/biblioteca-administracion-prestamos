@@ -168,7 +168,7 @@ export function RemitosPage() {
                 {remitosFiltrados.length})
               </h2>
               <p className="card-subtitle">
-                Ciclo de vida controlado por <code>RemitoExpert</code> (Patrón State del backend) + notificaciones vía Observer.
+                Ciclo de vida controlado
               </p>
             </div>
             <div className="search-bar">

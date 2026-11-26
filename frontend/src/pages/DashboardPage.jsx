@@ -90,10 +90,9 @@ export function DashboardPage({ onNavigate }) {
             <div>
               <h2 className="card-title">
                 <Radio size={18} color="#2563eb" />
-                Monitor de Trazabilidad (Patrón Observer)
+                Monitor de Trazabilidad
               </h2>
               <p className="card-subtitle">
-                Observador concreto suscripto a <code>bibliotecaEventBus</code> en tiempo real.
               </p>
             </div>
             <span className="badge badge-primary">
@@ -127,7 +126,7 @@ export function DashboardPage({ onNavigate }) {
 
           {monitor.eventsLog.length === 0 ? (
             <div className="empty-state">
-              Realice una acción (transicionar un remito, registrar un préstamo o devolución) para ver los eventos capturados por el Observer.
+              Realice una acción (transicionar un remito, registrar un préstamo o devolución)
             </div>
           ) : (
             <div className="timeline" style={{ maxHeight: 310, overflowY: 'auto' }}>
@@ -155,7 +154,6 @@ export function DashboardPage({ onNavigate }) {
             <div>
               <h2 className="card-title">Préstamos Activos y Alertas de Vencimiento</h2>
               <p className="card-subtitle">
-                Evaluado por <code>PrestamoExpert</code> (Information Expert)
               </p>
             </div>
             <button
