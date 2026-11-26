@@ -54,6 +54,10 @@ class SolicitudPrestamoService:
             raise ConflictError(
                 f"El ejemplar {datos.ejemplar_id} está en tránsito y no puede asignarse"
             )
+        if ejemplar.condicion.upper() in {"DAÑADO", "DANADO"}:
+            raise ConflictError(
+                f"El ejemplar {datos.ejemplar_id} está dañado y no puede asignarse"
+            )
 
         origen = self.sede_repository.get_active_by_id(ejemplar.sede_actual_id)
         if origen is None:
@@ -99,6 +103,13 @@ class SolicitudPrestamoService:
             raise ConflictError(
                 "El socio ya tiene una operación abierta para este libro"
             )
+        if self.repository.has_open_reservation_for_isbn(
+            socio.id,
+            ejemplar.libro_id,
+        ):
+            raise ConflictError(
+                "El socio ya tiene una reserva abierta para este libro"
+            )
 
         solicitud = SolicitudPrestamo(
             tipo=tipo,
@@ -110,8 +121,11 @@ class SolicitudPrestamoService:
             origen_id=origen.id,
             retiro_id=retiro.id,
         )
-        ejemplar.disponible = False
         try:
+            if not self.ejemplar_repository.claim_for_assignment(ejemplar):
+                raise ConflictError(
+                    f"El ejemplar {datos.ejemplar_id} ya fue asignado a otra operación"
+                )
             created = self.repository.create(solicitud)
         except SQLAlchemyError:
             self.repository.session.rollback()

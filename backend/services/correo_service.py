@@ -9,6 +9,8 @@ from html import escape
 from datetime import datetime
 import re
 
+from backend.models import sede
+
 from ..patrones.observer.interfaz_correo import InterfazCorreo
 from ..patrones.observer.isujeto import ISujeto
 
@@ -122,6 +124,7 @@ def enviar_correo(destinatario: str, mensaje: str) -> None:
     correo = EmailMessage()
     correo["From"] = usuario
     correo["To"] = destinatario
+    correo["Reply-To"] = sede.correo
     correo["Subject"] = _obtener_asunto(mensaje)
     correo.set_content(
         f"{_formatear_mensaje(mensaje)}\n\n"

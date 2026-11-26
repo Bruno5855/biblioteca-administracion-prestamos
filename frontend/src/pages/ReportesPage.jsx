@@ -162,60 +162,72 @@ export function ReportesPage() {
         />
       </div>
 
-      {/* Gráficos: Reporte 3 y Reporte 4 */}
-      <div className="grid-2">
-        <section className="card">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">
-                <BookOpen size={18} /> Reporte 3: Libros Más Solicitados Inter-Sedes
-              </h2>
-              <p className="card-subtitle">
-                Ranking de títulos con mayor demanda interbibliotecaria.
-              </p>
-            </div>
+      {/* Reporte 1: Préstamos activos y material en tránsito */}
+      <section className="card">
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">
+              Reporte 1: Préstamos Activos y Material en Tránsito
+            </h2>
+            <p className="card-subtitle">
+              Seguimiento consolidado de préstamos vigentes y envíos logísticos abiertos.
+            </p>
           </div>
+        </div>
 
-          <div style={{ width: '100%', height: 260 }}>
-            <ResponsiveContainer>
-              <BarChart data={topLibrosInterSedes} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="tituloCorto" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="solicitudes" name="Solicitudes Inter-Sede" fill="#2563eb" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-
-        <section className="card">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">
-                Reporte 4: Disponibilidad de Catálogo por Sede
-              </h2>
-              <p className="card-subtitle">
-                Ejemplares disponibles vs. no disponibles (prestados o en tránsito).
-              </p>
-            </div>
-          </div>
-
-          <div style={{ width: '100%', height: 260 }}>
-            <ResponsiveContainer>
-              <BarChart data={disponibilidadPorSede} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="nombre" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="disponibles" name="Disponibles" stackId="a" fill="#16a34a" />
-                <Bar dataKey="noDisponibles" name="No Disponibles" stackId="a" fill="#f59e0b" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-      </div>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ref.</th>
+                <th>Descripción</th>
+                <th>Ruta</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {remitosEnTransito.map((r) => {
+                const orig = maps.sedeById.get(r.origen_id);
+                const dest = maps.sedeById.get(r.destino_id);
+                return (
+                  <tr key={`rem-${r.id}`}>
+                    <td>
+                      <code>{r.numero}</code>
+                    </td>
+                    <td>Remito ({r.detalles.length} ítem/s)</td>
+                    <td className="muted">
+                      {orig?.nombre} → {dest?.nombre}
+                    </td>
+                    <td>
+                      <StatusBadge status={r.estado_actual} />
+                    </td>
+                  </tr>
+                );
+              })}
+              {prestamosActivos.map((p) => {
+                const sol = maps.solicitudById.get(p.solicitud_id);
+                const libro = sol ? maps.libroById.get(sol.libro_id) : null;
+                const orig = sol ? maps.sedeById.get(sol.origen_id) : null;
+                const ret = sol ? maps.sedeById.get(sol.retiro_id) : null;
+                return (
+                  <tr key={`prest-${p.id}`}>
+                    <td>Préstamo #{p.id}</td>
+                    <td>{libro?.titulo}</td>
+                    <td className="muted">
+                      {orig?.nombre} → {ret?.nombre}
+                    </td>
+                    <td>
+                      <StatusBadge
+                        status={PrestamoExpert.obtenerEstadoPrestamo(p)}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       {/* Reporte 2: Préstamos vencidos y días de atraso */}
       <section className="card">
@@ -284,71 +296,30 @@ export function ReportesPage() {
         </div>
       </section>
 
-      {/* Reporte 1 y Reporte 5 */}
+      {/* Reportes 3 y 4 */}
       <div className="grid-2">
         <section className="card">
           <div className="card-header">
             <div>
               <h2 className="card-title">
-                Reporte 1: Préstamos Activos y Material en Tránsito
+                <BookOpen size={18} /> Reporte 3: Libros Más Solicitados Inter-Sedes
               </h2>
               <p className="card-subtitle">
-                Seguimiento consolidado de préstamos vigentes y envíos logísticos abiertos.
+                Ranking de títulos con mayor demanda interbibliotecaria.
               </p>
             </div>
           </div>
 
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Ref.</th>
-                  <th>Descripción</th>
-                  <th>Ruta</th>
-                  <th>Estado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {remitosEnTransito.map((r) => {
-                  const orig = maps.sedeById.get(r.origen_id);
-                  const dest = maps.sedeById.get(r.destino_id);
-                  return (
-                    <tr key={`rem-${r.id}`}>
-                      <td>
-                        <code>{r.numero}</code>
-                      </td>
-                      <td>Remito ({r.detalles.length} ítem/s)</td>
-                      <td className="muted">
-                        {orig?.nombre} → {dest?.nombre}
-                      </td>
-                      <td>
-                        <StatusBadge status={r.estado_actual} />
-                      </td>
-                    </tr>
-                  );
-                })}
-                {prestamosActivos.map((p) => {
-                  const sol = maps.solicitudById.get(p.solicitud_id);
-                  const libro = sol ? maps.libroById.get(sol.libro_id) : null;
-                  const orig = sol ? maps.sedeById.get(sol.origen_id) : null;
-                  const ret = sol ? maps.sedeById.get(sol.retiro_id) : null;
-                  return (
-                    <tr key={`prest-${p.id}`}>
-                      <td>Préstamo #{p.id}</td>
-                      <td>{libro?.titulo}</td>
-                      <td className="muted">
-                        {orig?.nombre} → {ret?.nombre}
-                      </td>
-                      <td>
-                        <StatusBadge
-                          status={PrestamoExpert.obtenerEstadoPrestamo(p)}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div style={{ width: '100%', height: 260 }}>
+            <ResponsiveContainer>
+              <BarChart data={topLibrosInterSedes} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="tituloCorto" tick={{ fontSize: 11 }} />
+                <YAxis allowDecimals={false} />
+                <Tooltip />
+                <Bar dataKey="solicitudes" name="Solicitudes Inter-Sede" fill="#2563eb" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
         </section>
 
@@ -356,40 +327,67 @@ export function ReportesPage() {
           <div className="card-header">
             <div>
               <h2 className="card-title">
-                Reporte 5: Distribución de Envíos y Tasa de Éxito
+                Reporte 4: Disponibilidad de Catálogo por Sede
               </h2>
               <p className="card-subtitle">
-                Estado logístico global de remitos entre sedes.
+                Ejemplares disponibles vs. no disponibles (prestados o en tránsito).
               </p>
             </div>
           </div>
 
-          <div style={{ width: '100%', height: 250 }}>
+          <div style={{ width: '100%', height: 260 }}>
             <ResponsiveContainer>
-              <PieChart>
-                <Pie
-                  data={remitosPorEstado}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  outerRadius={85}
-                  label
-                >
-                  {remitosPorEstado.map((_, index) => (
-                    <Cell
-                      key={`cell-${index}`}
-                      fill={PIE_COLORS[index % PIE_COLORS.length]}
-                    />
-                  ))}
-                </Pie>
+              <BarChart data={disponibilidadPorSede} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="nombre" tick={{ fontSize: 11 }} />
+                <YAxis allowDecimals={false} />
                 <Tooltip />
                 <Legend />
-              </PieChart>
+                <Bar dataKey="disponibles" name="Disponibles" stackId="a" fill="#16a34a" />
+                <Bar dataKey="noDisponibles" name="No Disponibles" stackId="a" fill="#f59e0b" radius={[6, 6, 0, 0]} />
+              </BarChart>
             </ResponsiveContainer>
           </div>
         </section>
       </div>
+
+      <section className="card">
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">
+              Reporte 5: Distribución de Envíos y Tasa de Éxito
+            </h2>
+            <p className="card-subtitle">
+              Estado logístico global de remitos entre sedes.
+            </p>
+          </div>
+        </div>
+
+        <div style={{ width: '100%', height: 250 }}>
+          <ResponsiveContainer>
+            <PieChart>
+              <Pie
+                data={remitosPorEstado}
+                dataKey="value"
+                nameKey="name"
+                cx="50%"
+                cy="50%"
+                outerRadius={85}
+                label
+              >
+                {remitosPorEstado.map((_, index) => (
+                  <Cell
+                    key={`cell-${index}`}
+                    fill={PIE_COLORS[index % PIE_COLORS.length]}
+                  />
+                ))}
+              </Pie>
+              <Tooltip />
+              <Legend />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
     </>
   );
 }

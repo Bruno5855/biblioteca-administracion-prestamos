@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 
 from ..models import Ejemplar, Libro
 from .base_repository import BaseRepository
@@ -53,13 +53,49 @@ class EjemplarRepository(BaseRepository[Ejemplar]):
                 Ejemplar.libro_id == libro_id,
                 Ejemplar.activo.is_(True),
                 Ejemplar.disponible.is_(True),
-                Ejemplar.sede_propietaria_id == sede_id,
                 Ejemplar.sede_actual_id == sede_id,
+                func.upper(Ejemplar.condicion).not_in(["DAÑADO", "DANADO"]),
             )
             .order_by(Ejemplar.id)
             .limit(1)
         )
         return self.session.scalar(statement)
+
+    def find_available_for_book(self, libro_id: int) -> list[Ejemplar]:
+        statement = (
+            select(Ejemplar)
+            .where(
+                Ejemplar.libro_id == libro_id,
+                Ejemplar.activo.is_(True),
+                Ejemplar.disponible.is_(True),
+                Ejemplar.sede_actual_id.is_not(None),
+                func.upper(Ejemplar.condicion).not_in(["DAÑADO", "DANADO"]),
+            )
+            .order_by(Ejemplar.id)
+        )
+        return list(self.session.scalars(statement).all())
+
+    def claim_for_assignment(self, ejemplar: Ejemplar) -> bool:
+        self.session.flush()
+        statement = (
+            update(Ejemplar)
+            .where(
+                Ejemplar.id == ejemplar.id,
+                Ejemplar.activo.is_(True),
+                Ejemplar.disponible.is_(True),
+                Ejemplar.sede_actual_id == ejemplar.sede_actual_id,
+                func.upper(Ejemplar.condicion).not_in(["DAÑADO", "DANADO"]),
+            )
+            .values(disponible=False)
+        )
+        result = self.session.execute(
+            statement,
+            execution_options={"synchronize_session": False},
+        )
+        if result.rowcount != 1:
+            return False
+        ejemplar.disponible = False
+        return True
 
     def find_by_condicion(self, condicion: str) -> list[Ejemplar]:
         statement = select(Ejemplar).where(

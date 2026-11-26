@@ -81,6 +81,27 @@ class PrestamoService(BaseService[Prestamo]):
         if libro is None:
             raise LookupError(f"No existe un libro activo con id {datos.libro_id}")
 
+        if datos.reserva_id is None:
+            if self.reserva_repository.has_open_reservation_for_isbn(
+                datos.socio_id,
+                datos.libro_id,
+            ):
+                raise ConflictError(
+                    "El socio ya tiene una reserva abierta para este libro"
+                )
+            if self.solicitud_repository.has_open_operation_for_isbn(
+                datos.socio_id,
+                datos.libro_id,
+            ):
+                raise ConflictError(
+                    "El socio ya tiene una operación abierta para este libro"
+                )
+        elif self.solicitud_repository.find_by_reserva_id(datos.reserva_id) is not None:
+            raise ConflictError(
+                "La reserva ya tiene una solicitud asociada; debe gestionarla "
+                "desde el módulo de reservas"
+            )
+
         ejemplar = self.ejemplar_repository.get_by_id(datos.ejemplar_id)
         if ejemplar is None:
             raise LookupError(
@@ -221,6 +242,8 @@ class PrestamoService(BaseService[Prestamo]):
                 self.session.refresh(remito)
         except SQLAlchemyError:
             self.session.rollback()
+            if self.reserva_service is not None:
+                self.reserva_service.descartar_notificaciones()
             raise
 
         return PrestamoAltaRespuestaDTO(
@@ -288,7 +311,17 @@ class PrestamoService(BaseService[Prestamo]):
         if sede_retiro is None:
             raise ConflictError("La sede de retiro está inactiva")
 
-        if self.solicitud_repository.contar_operaciones_activas(socio.id) >= self.MAX_OPERACIONES:
+        operaciones_activas = self.solicitud_repository.contar_operaciones_activas(
+            socio.id
+        )
+        if solicitud.reserva_id is not None:
+            otras_operaciones = self.reserva_repository.count_operations(
+                socio.id,
+                exclude_reservation_id=solicitud.reserva_id,
+            )
+        else:
+            otras_operaciones = max(0, operaciones_activas - 1)
+        if otras_operaciones >= self.MAX_OPERACIONES:
             raise ConflictError(
                 "El socio tiene tres operaciones activas y debe liberar cupo "
                 "antes de retirar el préstamo"
@@ -309,6 +342,8 @@ class PrestamoService(BaseService[Prestamo]):
             responsable_entrega_id=responsable.id,
         )
         solicitud.estado = "ENTREGADA"
+        if solicitud.reserva is not None:
+            solicitud.reserva.estado = "ATENDIDA"
 
         try:
             self.session.add(prestamo)
@@ -438,6 +473,8 @@ class PrestamoService(BaseService[Prestamo]):
                 self.reserva_service.publicar_notificaciones()
         except SQLAlchemyError:
             self.session.rollback()
+            if self.reserva_service is not None:
+                self.reserva_service.descartar_notificaciones()
             raise
 
         return DevolucionDTO(

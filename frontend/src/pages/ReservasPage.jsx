@@ -17,6 +17,7 @@ function obtenerLibrosReservables(libros, ejemplares, sedeId) {
       (ejemplar) =>
         ejemplar.activo &&
         ejemplar.disponible &&
+        !['DAÑADO', 'DANADO'].includes(ejemplar.condicion?.toUpperCase()) &&
         ejemplar.sede_actual_id === sedeIdNumerica
     );
 
@@ -204,6 +205,9 @@ export function ReservasPage({ prefillLibroId = null }) {
                 const ejemplar = res.ejemplar_id
                   ? maps.ejemplarById.get(res.ejemplar_id)
                   : null;
+                const solicitudReserva = data.solicitudes_prestamo.find(
+                  (solicitud) => solicitud.reserva_id === res.id
+                );
                 const cola = data.reservas
                   .filter(
                     (item) =>
@@ -232,7 +236,13 @@ export function ReservasPage({ prefillLibroId = null }) {
                     </td>
                     <td>
                       {res.estado === 'ACTIVA'
-                        ? posicion >= 0
+                        ? solicitudReserva
+                          ? `Traslado ${
+                              solicitudReserva.estado === 'EN_TRANSITO'
+                                ? 'en tránsito'
+                                : 'solicitado'
+                            }${ejemplar ? ` · ${ejemplar.codigo}` : ''}`
+                          : posicion >= 0
                           ? `Cola #${posicion + 1}`
                           : '—'
                         : ejemplar

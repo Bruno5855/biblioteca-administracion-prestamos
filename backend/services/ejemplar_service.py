@@ -77,6 +77,8 @@ class EjemplarService(BaseService[Ejemplar]):
             self.repository.session.commit()
         except SQLAlchemyError:
             self.repository.session.rollback()
+            if self.reserva_service is not None:
+                self.reserva_service.descartar_notificaciones()
             raise
         self.repository.session.refresh(ejemplar)
         if self.reserva_service is not None:
@@ -125,9 +127,15 @@ class EjemplarService(BaseService[Ejemplar]):
 
         for atributo, valor in cambios.items():
             setattr(ejemplar, atributo, valor)
-        if ejemplar.disponible and self.reserva_service is not None:
-            self.reserva_service.assign_available_copy(ejemplar)
-        updated = self.repository.update(ejemplar)
+        try:
+            if ejemplar.disponible and self.reserva_service is not None:
+                self.reserva_service.assign_available_copy(ejemplar)
+            updated = self.repository.update(ejemplar)
+        except SQLAlchemyError:
+            self.repository.session.rollback()
+            if self.reserva_service is not None:
+                self.reserva_service.descartar_notificaciones()
+            raise
         if self.reserva_service is not None:
             self.reserva_service.publicar_notificaciones()
         return updated
@@ -161,9 +169,15 @@ class EjemplarService(BaseService[Ejemplar]):
         if ejemplar.disponible:
             raise ConflictError(f"El ejemplar {ejemplar_id} ya está disponible")
         ejemplar.disponible = True
-        if self.reserva_service is not None:
-            self.reserva_service.assign_available_copy(ejemplar)
-        updated = self.repository.update(ejemplar)
+        try:
+            if self.reserva_service is not None:
+                self.reserva_service.assign_available_copy(ejemplar)
+            updated = self.repository.update(ejemplar)
+        except SQLAlchemyError:
+            self.repository.session.rollback()
+            if self.reserva_service is not None:
+                self.reserva_service.descartar_notificaciones()
+            raise
         if self.reserva_service is not None:
             self.reserva_service.publicar_notificaciones()
         return updated
@@ -179,9 +193,15 @@ class EjemplarService(BaseService[Ejemplar]):
         if ejemplar.sede_actual_id is not None:
             self._require_sede(ejemplar.sede_actual_id, "actual")
         ejemplar.activo = True
-        if ejemplar.disponible and self.reserva_service is not None:
-            self.reserva_service.assign_available_copy(ejemplar)
-        updated = self.repository.update(ejemplar)
+        try:
+            if ejemplar.disponible and self.reserva_service is not None:
+                self.reserva_service.assign_available_copy(ejemplar)
+            updated = self.repository.update(ejemplar)
+        except SQLAlchemyError:
+            self.repository.session.rollback()
+            if self.reserva_service is not None:
+                self.reserva_service.descartar_notificaciones()
+            raise
         if self.reserva_service is not None:
             self.reserva_service.publicar_notificaciones()
         return updated

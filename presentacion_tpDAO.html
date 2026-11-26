@@ -1,0 +1,1728 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>RED / TP DAO — Presentación</title>
+    <style>
+        :root {
+            --ink: #0f172a;
+            --cream: #f4f6fa;
+            --paper: #ffffff;
+            --deep: #0f172a;
+            --line: #e2e8f0;
+            --coral: #2563eb;
+            --mint: #bfdbfe;
+            --gold: #60a5fa;
+            --muted: #475569
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        html,
+        body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            background: #0f172a;
+            color: var(--ink);
+            font-family: Arial, Helvetica, sans-serif;
+            overflow: hidden
+        }
+
+        button {
+            font: inherit;
+            cursor: pointer
+        }
+
+        .deck {
+            position: relative;
+            isolation: isolate;
+            width: 100%;
+            height: 100dvh
+        }
+
+        .slide {
+            position: absolute;
+            inset: 0;
+            background: var(--cream);
+            overflow: auto;
+            display: none;
+            padding: clamp(30px, 4vw, 62px) clamp(34px, 5.5vw, 100px) 95px
+        }
+
+        .slide.active {
+            display: block;
+            animation: page .4s both
+        }
+
+        @keyframes page {
+            from {
+                opacity: .35;
+                transform: translateX(20px)
+            }
+
+            to {
+                opacity: 1;
+                transform: none
+            }
+        }
+
+        .slide::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 9px;
+            background: repeating-linear-gradient(90deg, var(--coral) 0 12.5%, var(--deep) 12.5% 25%);
+            opacity: .95
+        }
+
+        .slide.dark {
+            background: var(--deep);
+            color: var(--cream)
+        }
+
+        .slide.dark .eyebrow {
+            color: var(--mint)
+        }
+
+        .slide.dark .deck-sub,
+        .slide.dark .muted {
+            color: #cbd5e1
+        }
+
+        .folio {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 20px;
+            border-bottom: 1px solid currentColor;
+            color: inherit;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: .18em;
+            text-transform: uppercase
+        }
+
+        .folio span:last-child {
+            opacity: .55
+        }
+
+        .eyebrow {
+            font-size: 12px;
+            letter-spacing: .22em;
+            font-weight: 900;
+            text-transform: uppercase;
+            color: #2563eb;
+            margin: 30px 0 14px
+        }
+
+        .h1 {
+            font-size: clamp(43px, 6.5vw, 110px);
+            line-height: .92;
+            font-weight: 900;
+            letter-spacing: -.075em;
+            margin: 0
+        }
+
+        .h2 {
+            font-size: clamp(35px, 4.7vw, 74px);
+            line-height: 1.02;
+            font-weight: 900;
+            letter-spacing: -.06em;
+            margin: 0 0 15px
+        }
+
+        .deck-sub {
+            font-size: clamp(14px, 1.65vw, 23px);
+            line-height: 1.42;
+            color: var(--muted);
+            margin: 0 0 20px;
+            max-width: 880px
+        }
+
+        .section {
+            margin-top: 26px
+        }
+
+        .split {
+            display: grid;
+            grid-template-columns: 1.02fr .98fr;
+            gap: 35px;
+            align-items: center
+        }
+
+        .grid3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px
+        }
+
+        .grid4 {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px
+        }
+
+        .tile {
+            background: var(--paper);
+            border: 1.5px solid #c9c2b1;
+            border-radius: 3px;
+            padding: 21px;
+            position: relative;
+            min-width: 0
+        }
+
+        .tile.ink {
+            background: var(--deep);
+            color: var(--cream);
+            border-color: var(--deep)
+        }
+
+        .tile.coral {
+            background: var(--coral);
+            border-color: var(--coral)
+        }
+
+        .tile.mint {
+            background: var(--mint);
+            border-color: #93b9a1
+        }
+
+        .num {
+            font-size: 11px;
+            letter-spacing: .17em;
+            font-weight: 900;
+            color: #2563eb;
+            margin-bottom: 14px
+        }
+
+        .tile h3 {
+            font-size: clamp(17px, 1.6vw, 26px);
+            margin: 0 0 10px;
+            line-height: 1.1;
+            letter-spacing: -.045em
+        }
+
+        .tile p,
+        .tile li {
+            font-size: clamp(12px, 1.08vw, 16px);
+            line-height: 1.52;
+            margin: 0;
+            color: inherit;
+            opacity: .82
+        }
+
+        .chip {
+            display: inline-block;
+            border: 1px solid currentColor;
+            border-radius: 99px;
+            padding: 5px 11px;
+            font-size: 11px;
+            letter-spacing: .09em;
+            font-weight: 800;
+            text-transform: uppercase
+        }
+
+        .micro {
+            font-size: 11px;
+            line-height: 1.45;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+            font-weight: 800
+        }
+
+        .muted {
+            color: var(--muted)
+        }
+
+        .bigword {
+            font-weight: 900;
+            font-size: clamp(33px, 4.7vw, 72px);
+            letter-spacing: -.065em;
+            line-height: 1
+        }
+
+        .stripe {
+            height: 7px;
+            background: repeating-linear-gradient(90deg, var(--coral) 0 19px, transparent 19px 30px)
+        }
+
+        .tag {
+            font-size: 12px;
+            font-weight: 800;
+            padding: 6px 9px;
+            display: inline-block;
+            background: #dbeafe
+        }
+
+        .arrow {
+            font-size: 31px;
+            color: var(--coral);
+            font-weight: 900
+        }
+
+        .footer {
+            height: 64px;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            align-items: center;
+            padding: 0 clamp(24px, 4vw, 65px);
+            gap: 18px;
+            z-index: 4
+        }
+
+        .footbrand {
+            letter-spacing: .18em;
+            font-size: 12px;
+            font-weight: 900;
+            white-space: nowrap
+        }
+
+        .progress {
+            flex: 1;
+            height: 3px;
+            background: #334155
+        }
+
+        .progress i {
+            display: block;
+            height: 100%;
+            width: 12.5%;
+            background: var(--coral);
+            transition: width .25s
+        }
+
+        .counter {
+            font-size: 12px;
+            letter-spacing: .16em;
+            min-width: 62px
+        }
+
+        .controls {
+            display: flex;
+            gap: 7px
+        }
+
+        .controls button {
+            border: 1px solid #778b81;
+            background: transparent;
+            color: white;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            font-size: 20px
+        }
+
+        .controls button:hover {
+            background: var(--coral);
+            border-color: var(--coral)
+        }
+
+        .controls button:disabled {
+            opacity: .3;
+            cursor: default
+        }
+
+        .bookmark {
+            position: absolute;
+            top: 9px;
+            right: 5.5vw;
+            background: var(--coral);
+            height: 41px;
+            width: 22px;
+            clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%)
+        }
+
+        /* cover */
+        .cover {
+            display: grid;
+            grid-template-columns: 1fr 45%;
+            gap: 35px;
+            align-items: center;
+            min-height: calc(100% - 30px)
+        }
+
+        .cover p {
+            max-width: 520px
+        }
+
+        .shelf {
+            height: min(57vh, 520px);
+            display: flex;
+            align-items: end;
+            justify-content: center;
+            gap: 10px;
+            padding: 24px 19px 22px;
+            border-bottom: 15px solid var(--coral);
+            position: relative
+        }
+
+        .shelf:before {
+            content: "BIBLIOTECA / 2026";
+            position: absolute;
+            top: 0;
+            left: 4px;
+            font-size: 11px;
+            font-weight: 900;
+            letter-spacing: .17em;
+            color: var(--mint)
+        }
+
+        .book {
+            height: var(--h);
+            width: var(--w);
+            background: var(--c);
+            border-radius: 3px 7px 3px 2px;
+            box-shadow: inset 5px 0 #0002, 5px 7px 0 #0002;
+            position: relative
+        }
+
+        .book:before {
+            content: attr(data-lbl);
+            position: absolute;
+            top: 13px;
+            left: 50%;
+            transform: translateX(-50%);
+            writing-mode: vertical-rl;
+            font-size: clamp(10px, 1vw, 15px);
+            font-weight: 900;
+            letter-spacing: .2em;
+            color: #182e29
+        }
+
+        .book:after {
+            content: "";
+            position: absolute;
+            bottom: 18px;
+            left: 17%;
+            right: 17%;
+            height: 3px;
+            background: #172b2999
+        }
+
+        /* stack */
+        .tech {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px
+        }
+
+        .tech .tile {
+            min-height: 140px
+        }
+
+        .techmark {
+            font-size: clamp(30px, 3vw, 50px);
+            font-weight: 900;
+            letter-spacing: -.08em;
+            margin-bottom: 10px
+        }
+
+        .techmark em {
+            font-size: 10px;
+            letter-spacing: .08em;
+            font-weight: 900;
+            font-style: normal;
+            vertical-align: middle;
+            background: #fff7;
+            color: #112921;
+            padding: 5px;
+            margin-left: 10px
+        }
+
+        .techsmall {
+            font-size: 13px;
+            line-height: 1.48;
+            opacity: .8
+        }
+
+        .techbar {
+            border: 2px solid #d4c7ae;
+            padding: 14px 17px;
+            margin-top: 16px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 14px;
+            flex-wrap: wrap
+        }
+
+        /* layers */
+        .layers {
+            display: grid;
+            gap: 7px
+        }
+
+        .layer {
+            display: grid;
+            grid-template-columns: 48px 205px 1fr;
+            align-items: center;
+            background: var(--paper);
+            border: 1px solid var(--line);
+            min-height: 68px
+        }
+
+        .layer .index {
+            background: var(--coral);
+            align-self: stretch;
+            display: grid;
+            place-items: center;
+            font-weight: 900;
+            color: #1d2c28
+        }
+
+        .layer strong {
+            padding: 0 16px;
+            font-size: 20px;
+            letter-spacing: -.04em
+        }
+
+        .layer span:last-child {
+            padding: 0 14px 0 0;
+            font-size: 14px;
+            color: var(--muted)
+        }
+
+        .archside {
+            display: flex;
+            flex-direction: column;
+            gap: 14px
+        }
+
+        .archside .tile {
+            padding: 25px
+        }
+
+        .archside code {
+            font-size: 12px;
+            line-height: 1.7;
+            color: #bce1c8
+        }
+
+        /* front */
+        .browser {
+            border: 8px solid var(--deep);
+            background: var(--paper);
+            border-radius: 10px;
+            box-shadow: 12px 14px 0 #d8ccba;
+            min-height: 360px;
+            overflow: hidden
+        }
+
+        .browserbar {
+            height: 35px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 13px;
+            background: #e2e8f0
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--coral)
+        }
+
+        .browser-content {
+            display: grid;
+            grid-template-columns: 130px 1fr;
+            min-height: 325px
+        }
+
+        .sidebar {
+            background: #0f172a;
+            color: #fff;
+            padding: 24px 11px;
+            font-size: 12px;
+            line-height: 2.8
+        }
+
+        .sidebar .activeSide {
+            background: #dbeafe;
+            color: #1e40af;
+            padding: 5px;
+            border-radius: 3px
+        }
+
+        .mockmain {
+            padding: 25px
+        }
+
+        .mockheading {
+            font-size: 31px;
+            font-weight: 900;
+            letter-spacing: -.06em
+        }
+
+        .mocksearch {
+            background: #f1f5f9;
+            padding: 13px;
+            margin-top: 15px;
+            border-radius: 2px;
+            color: #64748b;
+            font-size: 12px
+        }
+
+        .mocktable {
+            width: 100%;
+            margin-top: 14px;
+            border-collapse: collapse;
+            font-size: 12px
+        }
+
+        .mocktable td {
+            padding: 11px 6px;
+            border-bottom: 1px solid #e3ded4
+        }
+
+        .mocktable td:last-child {
+            color: #247054;
+            font-weight: 800
+        }
+
+        /* entities */
+        .entitygrid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin: 20px 0
+        }
+
+        .entity {
+            background: var(--paper);
+            border: 1px solid var(--line);
+            padding: 17px 15px;
+            min-height: 99px
+        }
+
+        .entity b {
+            font-size: 19px;
+            letter-spacing: -.05em
+        }
+
+        .entity small {
+            display: block;
+            color: var(--muted);
+            line-height: 1.4;
+            margin-top: 8px
+        }
+
+        .flowline {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 22px;
+            flex-wrap: wrap
+        }
+
+        .flowline .pill {
+            padding: 10px 14px;
+            border: 1px solid var(--deep);
+            font-weight: 800;
+            font-size: 13px
+        }
+
+        .flowline .tick {
+            color: var(--coral);
+            font-size: 24px
+        }
+
+        /* patterns */
+        .diagramWrap {
+            background: var(--paper);
+            border: 1px solid var(--line);
+            padding: 10px 16px 14px;
+            margin-top: 18px
+        }
+
+        .diagram {
+            display: block;
+            width: 100%;
+            max-height: 420px
+        }
+
+        .diagram text {
+            fill: var(--ink);
+            font-family: Arial, Helvetica, sans-serif
+        }
+
+        .diagram .box {
+            fill: #fffdf7;
+            stroke: #334155;
+            stroke-width: 1.5
+        }
+
+        .diagram .head {
+            fill: #d8e8d7;
+            stroke: #334155;
+            stroke-width: 1.5
+        }
+
+        .diagram .concrete {
+            fill: #ffebdf;
+            stroke: #334155;
+            stroke-width: 1.5
+        }
+
+        .diagram .connector {
+            fill: none;
+            stroke: #334155;
+            stroke-width: 1.8
+        }
+
+        .diagram .dash {
+            stroke-dasharray: 7 5
+        }
+
+        .diagram .i {
+            font-style: italic
+        }
+
+        .diagram .small {
+            font-size: 13px
+        }
+
+        .diagram .tiny {
+            font-size: 11px
+        }
+
+        .diagram .label {
+            font-size: 15px;
+            font-weight: 800
+        }
+
+        .diagram .callout {
+            fill: #f7ead4;
+            stroke: #94a3b8;
+            stroke-width: 1.4
+        }
+
+        .caption {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            margin: 10px 0 0;
+            font-size: 12px;
+            color: var(--muted);
+            line-height: 1.4
+        }
+
+        .caption strong {
+            color: var(--ink)
+        }
+
+        .patternline {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 15px
+        }
+
+        .patternline .tag {
+            background: #dbeafe
+        }
+
+        /* state */
+        .states {
+            display: flex;
+            gap: 0;
+            align-items: stretch;
+            margin-top: 25px
+        }
+
+        .st {
+            flex: 1;
+            position: relative;
+            padding: 26px 18px;
+            min-height: 165px;
+            background: var(--paper);
+            border: 1px solid var(--line)
+        }
+
+        .st:not(:last-child):after {
+            content: "➜";
+            position: absolute;
+            right: -13px;
+            top: 41%;
+            z-index: 1;
+            font-size: 23px;
+            color: var(--coral);
+            background: var(--cream);
+            border-radius: 50%;
+            line-height: 1
+        }
+
+        .st b {
+            font-size: clamp(17px, 2vw, 30px);
+            letter-spacing: -.05em
+        }
+
+        .st p {
+            font-size: 13px;
+            color: var(--muted);
+            line-height: 1.4
+        }
+
+        .codeish {
+            background: #0f172a;
+            color: #dbeafe;
+            border: 1px solid #334155;
+            padding: 17px 20px;
+            font-family: Consolas, monospace;
+            font-size: 13px;
+            line-height: 1.75;
+            white-space: pre-wrap
+        }
+
+        /* auth */
+        .shield {
+            border-radius: 80px 80px 50px 50px;
+            background: var(--mint);
+            width: clamp(150px, 17vw, 275px);
+            height: clamp(175px, 21vw, 330px);
+            clip-path: polygon(50% 0, 95% 18%, 95% 69%, 50% 100%, 5% 69%, 5% 18%);
+            display: grid;
+            place-items: center;
+            color: var(--deep);
+            font-size: clamp(50px, 6vw, 105px);
+            font-weight: 900;
+            margin: auto
+        }
+
+        .authstats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 13px
+        }
+
+        .authstats .tile {
+            min-height: 110px
+        }
+
+        .authstats b {
+            font-size: clamp(27px, 3.7vw, 51px);
+            letter-spacing: -.065em
+        }
+
+        .authstats p {
+            font-size: 13px;
+            margin-top: 7px
+        }
+
+        .footnote {
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--muted);
+            margin-top: 14px
+        }
+
+        @media(max-width:950px) {
+            .slide {
+                padding: 27px 28px 85px
+            }
+
+            .split {
+                grid-template-columns: 1fr;
+                gap: 18px
+            }
+
+            .cover {
+                grid-template-columns: 1fr 40%
+            }
+
+            .grid3 {
+                grid-template-columns: repeat(2, 1fr)
+            }
+
+            .grid4 {
+                grid-template-columns: repeat(2, 1fr)
+            }
+
+            .entitygrid {
+                grid-template-columns: repeat(2, 1fr)
+            }
+
+            .shelf {
+                height: 37vh
+            }
+
+            .layer {
+                grid-template-columns: 40px 140px 1fr
+            }
+
+            .layer strong {
+                font-size: 16px
+            }
+
+            .diagramWrap {
+                overflow-x: auto
+            }
+
+            .diagram {
+                min-width: 700px
+            }
+        }
+
+        @media(max-width:620px) {
+            .cover {
+                display: block
+            }
+
+            .shelf {
+                display: none
+            }
+
+            .tech {
+                grid-template-columns: 1fr
+            }
+
+            .browser {
+                display: none
+            }
+
+            .grid3 {
+                grid-template-columns: 1fr
+            }
+
+            .states {
+                flex-wrap: wrap
+            }
+
+            .st {
+                min-width: 45%
+            }
+
+            .authstats {
+                grid-template-columns: 1fr 1fr
+            }
+
+            .folio {
+                font-size: 9px
+            }
+
+            .h1 {
+                font-size: 58px
+            }
+        }
+
+        @media print {
+
+            html,
+            body {
+                overflow: visible;
+                background: white
+            }
+
+            .deck {
+                height: auto
+            }
+
+            .slide,
+            .slide.active {
+                display: block !important;
+                position: relative;
+                page-break-after: always;
+                break-after: page;
+                height: 100vh;
+                overflow: hidden;
+                animation: none !important
+            }
+
+            .footer {
+                display: none
+            }
+
+            @page {
+                size: landscape;
+                margin: 0
+            }
+        }
+
+        /* Paleta extraída de frontend/src/styles/app.css */
+        .slide.dark {
+            background: #0f172a;
+            color: #f8fafc
+        }
+
+        .slide.dark .eyebrow {
+            color: #93c5fd
+        }
+
+        .slide.dark .deck-sub,
+        .slide.dark .muted {
+            color: #cbd5e1
+        }
+
+        .slide.dark .folio {
+            border-color: #475569
+        }
+
+        .slide.dark .tile:not(.ink):not(.coral):not(.mint) {
+            color: #0f172a
+        }
+
+        .tile.ink,
+        .slide .tile.ink {
+            background: #1e293b;
+            color: #f8fafc;
+            border-color: #334155
+        }
+
+        .tile.coral {
+            color: #fff
+        }
+
+        .tile.mint {
+            color: #0f172a
+        }
+
+        .tile,
+        .entity,
+        .diagramWrap,
+        .st {
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, .06)
+        }
+
+        .layer {
+            border-radius: 9px;
+            overflow: hidden
+        }
+
+        .tag {
+            border-radius: 6px;
+            color: #1e40af
+        }
+
+        .footer {
+            background: #0f172a;
+            border-top: 1px solid #334155
+        }
+
+        .book::before {
+            color: #0f172a
+        }
+
+        .browser {
+            border-color: #0f172a;
+            box-shadow: 12px 14px 0 #cbd5e1
+        }
+
+        .diagram .head {
+            fill: #dbeafe;
+            stroke: #334155
+        }
+
+        .diagram .box {
+            fill: #ffffff;
+            stroke: #334155
+        }
+
+        .diagram .concrete {
+            fill: #eff6ff;
+            stroke: #334155
+        }
+
+        .diagram .connector {
+            stroke: #334155
+        }
+
+        .diagram .callout {
+            fill: #f1f5f9;
+            stroke: #94a3b8
+        }
+
+        .authstats .tile,
+        .authstats .tile * {
+            color: #0f172a
+        }
+
+        .authstats .tile .micro {
+            color: #64748b
+        }
+
+        .authstats .tile p {
+            color: #475569
+        }
+
+        .slide.dark .tile[style*="background:#ffffff"] .micro {
+            color: #64748b !important
+        }
+
+        .slide.dark .tile[style*="background:#ffffff"] p {
+            color: #475569 !important;
+            opacity: 1
+        }
+
+        .slide.dark .tile[style*="background:#ffffff"] b {
+            color: #0f172a !important
+        }
+
+        .shield {
+            background: #bfdbfe;
+            color: #1e40af
+        }
+    </style>
+</head>
+
+<body>
+    <main class="deck" aria-label="Presentación del proyecto de bibliotecas">
+        <section class="slide dark active" aria-label="Portada">
+            <div class="folio"><span>UTN FRC · Trabajo práctico DAO</span><span>Edición 2026</span></div>
+            <div class="cover">
+                <div>
+                    <div class="eyebrow">Biblioteca: Sistema de Préstamos Interbibliotecarios - RedBiblio</div>
+                    <h1 class="h1">GESTION<br><span style="color:var(--coral)">DE</span><br>BIBLIOTECA<span
+                            style="color:var(--coral)">.</span></h1>
+                    <p class="deck-sub" style="margin-top:32px">Una red de sedes. Un catálogo compartido. Un sistema que
+                        acompaña al ejemplar desde la solicitud hasta su regreso.</p>
+                    <div style="margin-top:25px;display:flex;gap:10px;flex-wrap:wrap"><span
+                            class="chip">Backend</span><span class="chip">Frontend</span><span
+                            class="chip">Persistencia</span><span class="chip">Seguridad</span></div>
+                </div>
+                <div class="shelf" aria-hidden="true">
+                    <div class="book" data-lbl="CATÁLOGO" style="--h:70%;--w:19%;--c:#bfdbfe"></div>
+                    <div class="book" data-lbl="PRÉSTAMOS" style="--h:88%;--w:20%;--c:#3b82f6"></div>
+                    <div class="book" data-lbl="REMITOS" style="--h:61%;--w:18%;--c:#93c5fd"></div>
+                    <div class="book" data-lbl="RESERVAS" style="--h:95%;--w:20%;--c:#60a5fa"></div>
+                </div>
+            </div>
+        </section>
+        <section class="slide" aria-label="Tecnologías">
+            <div class="folio"><span>01 / Decisiones técnicas</span><span>Una solución web, dos aplicaciones</span>
+            </div>
+            <div class="eyebrow">El stack</div>
+            <h2 class="h2">Tecnologías que<br><em style="color:var(--coral);font-style:normal">trabajan juntas.</em>
+            </h2>
+            <p class="deck-sub">Separación total entre experiencia de usuario, reglas de negocio y persistencia.</p>
+            <div class="tech section">
+                <div class="tile ink">
+                    <div class="micro" style="color:var(--mint)">01 · Interfaz</div>
+                    <div class="techmark">React <em>JavaScript</em></div>
+                    <div class="techsmall">Componentes reutilizables, páginas y estado compartido. Vite como entorno de
+                        desarrollo y compilación.</div>
+                </div>
+                <div class="tile coral">
+                    <div class="micro">02 · API</div>
+                    <div class="techmark">FastAPI <em>Python</em></div>
+                    <div class="techsmall">Endpoints REST, validación de datos y documentación automática de la API.
+                    </div>
+                </div>
+                <div class="tile mint">
+                    <div class="micro">03 · Datos</div>
+                    <div class="techmark">SQLAlchemy</div>
+                    <div class="techsmall">ORM para mapear las entidades del dominio a una base SQLite persistente.
+                    </div>
+                </div>
+                <div class="tile">
+                    <div class="micro">04 · Seguridad </div>
+                    <div class="techmark" style="font-size:clamp(25px,2.7vw,43px)">PyJWT + Argon2</div>
+                    <div class="techsmall">Autenticación de operadores y contraseñas protegidas</div>
+                </div>
+            </div>
+            <div class="techbar"><b>Frontend</b><span>HTTP · JSON · API
+                    REST</span><b>Backend</b><span>ORM</span><b>SQLite</b></div>
+        </section>
+        <section class="slide" aria-label="Arquitectura backend">
+            <div class="folio"><span>02 / Arquitectura</span><span>Python · FastAPI</span></div>
+            <div class="eyebrow">Capas y responsabilidades</div>
+            <h2 class="h2">Cada cosa<br>en su lugar.</h2>
+            <p class="deck-sub">El backend evita mezclar HTTP, lógica de negocio y acceso a datos.</p>
+            <div class="split section" style="grid-template-columns:1.28fr .72fr">
+                <div class="layers">
+                    <div class="layer">
+                        <div class="index">01</div><strong>Controllers</strong><span>Rutas HTTP, dependencias y
+                            respuestas.</span>
+                    </div>
+                    <div class="layer">
+                        <div class="index">02</div><strong>DTOs</strong><span>Entrada y salida de datos de la
+                            API.</span>
+                    </div>
+                    <div class="layer">
+                        <div class="index">03</div><strong>Services</strong><span>Reglas, validaciones y
+                            operaciones.</span>
+                    </div>
+                    <div class="layer">
+                        <div class="index">04</div><strong>Repositories</strong><span>Consultas y persistencia.</span>
+                    </div>
+                    <div class="layer">
+                        <div class="index">05</div><strong>Models</strong><span>Entidades y relaciones de
+                            SQLAlchemy.</span>
+                    </div>
+                </div>
+                <div class="archside">
+                    <div class="tile ink">
+                        <div class="num" style="color:var(--mint)">Recorrido típico</div>
+                        <div style="font-size:clamp(18px,2vw,29px);font-weight:900;line-height:1.5">PETICIÓN<br><span
+                                style="color:var(--coral)">↓</span> CONTROLLER<br><span
+                                style="color:var(--coral)">↓</span> SERVICE<br><span style="color:var(--coral)">↓</span>
+                            REPOSITORY<br><span style="color:var(--mint)">↓</span> SQLITE</div>
+                    </div>
+                    <div class="tile"><b>Transversal</b>
+                        <p style="margin-top:8px">Autenticación, State y Observer viven del lado del backend, junto al
+                            dominio.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="slide" aria-label="Frontend">
+            <div class="folio">
+                <span>03 / Experiencia de uso</span>
+                <span>React + Vite</span>
+            </div>
+
+            <div class="eyebrow">Aplicación para operadores</div>
+            <h2 class="h2">Una interfaz<br>para toda la red.</h2>
+
+            <div class="split section" style="
+    grid-template-columns: 0.82fr 1.35fr;
+    align-items: center;
+    gap: 25px;
+  ">
+                <!-- Información -->
+                <div>
+                    <p class="deck-sub" style="margin-bottom:20px">
+                        Aplicación desarrollada con React y Vite,
+                        organizada por módulos y conectada
+                        al backend mediante una API REST.
+                    </p>
+
+                    <div class="grid3" style="
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      ">
+                        <div class="tile">
+                            <h3>Catálogo</h3>
+                            <p>Libros y ejemplares físicos.</p>
+                        </div>
+                        <div class="tile">
+                            <h3>Circulación</h3>
+                            <p>Préstamos, reservas y devoluciones.</p>
+                        </div>
+                        <div class="tile">
+                            <h3>Logística</h3>
+                            <p>Remitos entre sedes.</p>
+                        </div>
+                        <div class="tile">
+                            <h3>Administración</h3>
+                            <p>Socios, sedes y usuarios.</p>
+                        </div>
+                    </div>
+
+                    <div class="tag" style="margin-top:17px">
+                        React · Vite · Context API · REST
+                    </div>
+                </div>
+
+                <!-- Recreación de la interfaz de RedBiblio -->
+                <div style="
+      display:flex;
+      height:365px;
+      overflow:hidden;
+      border:4px solid #0f172a;
+      border-radius:11px;
+      background:#f4f6fa;
+      box-shadow:9px 10px 0 #cbd5e1;
+      font-family:Arial,sans-serif;
+      color:#0f172a;
+      font-size:10px;
+    ">
+
+                    <!-- Barra lateral -->
+                    <aside style="
+        width:145px;
+        flex-shrink:0;
+        padding:15px 9px;
+        background:#0f172a;
+        color:#e2e8f0;
+      ">
+                        <div style="
+          display:flex;
+          align-items:center;
+          gap:8px;
+          margin-bottom:22px;
+        ">
+                            <div style="
+            background:#2563eb;
+            color:white;
+            padding:9px;
+            border-radius:8px;
+            font-size:17px;
+          ">▥</div>
+
+                            <div>
+                                <b style="color:white;font-size:13px">RedBiblio</b>
+                                <div style="font-size:8px;color:#93c5fd">
+                                    Préstamos interbibliotecarios
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="color:#64748b;font-size:9px;margin-bottom:9px">
+                            GENERAL
+                        </div>
+                        <div style="padding:7px">▦ &nbsp; Dashboard</div>
+
+                        <div style="
+          color:#64748b;
+          font-size:9px;
+          margin:13px 0 7px;
+        ">ADMINISTRACIÓN</div>
+
+                        <div style="padding:7px">▤ &nbsp; Sedes de la Red</div>
+                        <div style="padding:7px">♙ &nbsp; Socios</div>
+
+                        <div style="
+          padding:9px 6px;
+          border-radius:5px;
+          background:#2563eb;
+          color:white;
+          font-weight:700;
+        ">▣ &nbsp; Catálogo y Ejemplares</div>
+
+                        <div style="padding:7px">♙ &nbsp; Usuarios</div>
+
+                        <div style="
+          color:#64748b;
+          font-size:9px;
+          margin:13px 0 7px;
+        ">OPERACIONES</div>
+
+                        <div style="padding:7px">⇄ &nbsp; Préstamos</div>
+                        <div style="padding:7px">▤ &nbsp; Remitos</div>
+                        <div style="padding:7px">⌕ &nbsp; Disponibilidad</div>
+                        <div style="padding:7px">▢ &nbsp; Reservas</div>
+                        <div style="padding:7px">↺ &nbsp; Devoluciones</div>
+
+                        <div style="
+          color:#64748b;
+          font-size:9px;
+          margin:12px 0 6px;
+        ">INTELIGENCIA</div>
+                        <div style="padding:7px">▥ &nbsp; Reportes</div>
+                    </aside>
+
+                    <!-- Contenido -->
+                    <div style="
+        flex:1;
+        min-width:0;
+        display:flex;
+        flex-direction:column;
+      ">
+                        <!-- Cabecera -->
+                        <div style="
+          background:white;
+          padding:13px 15px;
+          border-bottom:1px solid #e2e8f0;
+          font-weight:700;
+          font-size:13px;
+        ">
+                            3. Catálogo y Ejemplares
+                        </div>
+
+                        <!-- Pestañas -->
+                        <div style="
+          display:flex;
+          gap:20px;
+          padding:15px 14px 9px;
+          font-weight:700;
+        ">
+                            <span style="
+            color:#2563eb;
+            border-bottom:2px solid #2563eb;
+            padding-bottom:9px;
+          ">Catálogo de Libros (8)</span>
+
+                            <span style="color:#64748b">
+                                Inventario de Ejemplares (33)
+                            </span>
+                        </div>
+
+                        <div style="
+          display:grid;
+          grid-template-columns:0.8fr 1.35fr;
+          gap:11px;
+          padding:4px 13px 13px;
+          flex:1;
+          min-height:0;
+        ">
+                            <!-- Formulario -->
+                            <div style="
+            background:white;
+            border:1px solid #dbe3ef;
+            border-radius:9px;
+            padding:12px;
+          ">
+                                <b style="font-size:12px">
+                                    ♧ Nuevo Título en Catálogo
+                                </b>
+
+                                <div style="margin-top:15px">
+                                    <b>ISBN *</b>
+                                    <div style="
+                border:1px solid #dbe3ef;
+                border-radius:5px;
+                padding:8px;
+                margin-top:5px;
+                color:#94a3b8;
+              ">978-...</div>
+                                </div>
+
+                                <div style="margin-top:11px">
+                                    <b>Título *</b>
+                                    <div style="
+                border:1px solid #dbe3ef;
+                border-radius:5px;
+                height:29px;
+                margin-top:5px;
+              "></div>
+                                </div>
+
+                                <div style="margin-top:11px">
+                                    <b>Autor *</b>
+                                    <div style="
+                border:1px solid #dbe3ef;
+                border-radius:5px;
+                height:29px;
+                margin-top:5px;
+              "></div>
+                                </div>
+
+                                <div style="margin-top:11px">
+                                    <b>Editorial *</b>
+                                    <div style="
+                border:1px solid #dbe3ef;
+                border-radius:5px;
+                height:29px;
+                margin-top:5px;
+              "></div>
+                                </div>
+
+                                <div style="
+              display:inline-block;
+              margin-top:12px;
+              padding:9px 13px;
+              border-radius:5px;
+              background:#2563eb;
+              color:white;
+              font-weight:700;
+            ">Agregar Libro</div>
+                            </div>
+
+                            <!-- Tabla del catálogo -->
+                            <div style="
+            background:white;
+            border:1px solid #dbe3ef;
+            border-radius:9px;
+            padding:12px;
+            min-width:0;
+            overflow:hidden;
+          ">
+                                <b style="font-size:13px">
+                                    Títulos del Catálogo
+                                </b>
+
+                                <table style="
+              width:100%;
+              border-collapse:collapse;
+              margin-top:15px;
+              font-size:9px;
+            ">
+                                    <thead>
+                                        <tr style="
+                  background:#f4f6fa;
+                  color:#64748b;
+                  text-align:left;
+                ">
+                                            <th style="padding:10px 6px">ISBN</th>
+                                            <th style="padding:10px 6px">TÍTULO / AUTOR</th>
+                                            <th style="padding:10px 6px">EJEMPLARES</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr style="border-bottom:1px solid #e2e8f0">
+                                            <td style="padding:12px 6px">9780000000019</td>
+                                            <td style="padding:12px 6px">
+                                                <b>Programación inicial</b>
+                                                <div style="color:#64748b">Autor Demo 1</div>
+                                            </td>
+                                            <td style="padding:12px 6px">
+                                                <span style="
+                      background:#e0f2fe;
+                      color:#075985;
+                      border-radius:20px;
+                      padding:5px;
+                      white-space:nowrap;
+                    ">4 disp.</span>
+                                            </td>
+                                        </tr>
+                                        <tr style="border-bottom:1px solid #e2e8f0">
+                                            <td style="padding:12px 6px">9780000000026</td>
+                                            <td style="padding:12px 6px">
+                                                <b>Bases de datos</b>
+                                                <div style="color:#64748b">Autor Demo 2</div>
+                                            </td>
+                                            <td style="padding:12px 6px">
+                                                <span style="
+                      background:#e0f2fe;
+                      color:#075985;
+                      border-radius:20px;
+                      padding:5px;
+                      white-space:nowrap;
+                    ">4 disp.</span>
+                                            </td>
+                                        </tr>
+                                        <tr style="border-bottom:1px solid #e2e8f0">
+                                            <td style="padding:12px 6px">9780000000033</td>
+                                            <td style="padding:12px 6px">
+                                                <b>Redes informáticas</b>
+                                                <div style="color:#64748b">Autor Demo 3</div>
+                                            </td>
+                                            <td style="padding:12px 6px">
+                                                <span style="
+                      background:#e0f2fe;
+                      color:#075985;
+                      border-radius:20px;
+                      padding:5px;
+                      white-space:nowrap;
+                    ">4 disp.</span>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td style="padding:12px 6px">9780000000040</td>
+                                            <td style="padding:12px 6px">
+                                                <b>Diseño de software</b>
+                                                <div style="color:#64748b">Autor Demo 4</div>
+                                            </td>
+                                            <td style="padding:12px 6px">
+                                                <span style="
+                      background:#e0f2fe;
+                      color:#075985;
+                      border-radius:20px;
+                      padding:5px;
+                      white-space:nowrap;
+                    ">4 disp.</span>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="footnote">
+                Recreación visual del módulo real de Catálogo y Ejemplares
+                del sistema RedBiblio.
+            </div>
+        </section>
+
+        <section class="slide" aria-label="Modelo de dominio">
+            <div class="folio"><span>04 / Dominio</span><span>SQLAlchemy · SQLite</span></div>
+            <div class="eyebrow">Modelo conceptual</div>
+            <h2 class="h2">Entidades que sostienen<br>la circulación.</h2>
+            <p class="deck-sub">Separamos el libro como obra, el ejemplar como unidad física y cada operación que afecta
+                su recorrido.</p>
+            <div class="entitygrid">
+                <div class="entity"><b>Libro</b><small>Catálogo identificado por ISBN.</small></div>
+                <div class="entity"><b>Ejemplar</b><small>Código de inventario y sede propietaria.</small></div>
+                <div class="entity"><b>Sede</b><small>Biblioteca de la red y ubicación de retiro.</small></div>
+                <div class="entity"><b>Socio</b><small>Persona que solicita y retira libros.</small></div>
+                <div class="entity"><b>Reserva</b><small>Espera de un libro para una sede.</small></div>
+                <div class="entity"><b>SolicitudPrestamo</b><small>Pedido local o interbibliotecario.</small></div>
+                <div class="entity"><b>Prestamo</b><small>Entrega, vencimiento y devolución.</small></div>
+                <div class="entity"><b>Remito</b><small>Traslado con detalles e historial.</small></div>
+            </div>
+            <div class="tile ink" style="margin-top:17px">
+                <div class="micro" style="color:var(--mint)">El ejemplar como hilo conductor</div>
+                <div class="flowline"><span class="pill">Sede propietaria A</span><span class="tick">→</span><span
+                        class="pill">Remito de ida</span><span class="tick">→</span><span class="pill">Retiro en
+                        B</span><span class="tick">→</span><span class="pill">Devolución en B</span><span
+                        class="tick">→</span><span class="pill">Remito de retorno a A</span></div>
+            </div>
+        </section>
+        <section class="slide" aria-label="Patrón State">
+            <div class="folio"><span>06 / Patrones de diseño</span><span>State · Remitos</span></div>
+            <div class="eyebrow">Ciclo de vida de un traslado</div>
+            <h2 class="h2">State<span style="color:var(--coral)">.</span> El remito<br>decide qué permite.</h2>
+            <p class="deck-sub">El comportamiento depende del estado actual del remito. Cada estado concreto implementa
+                las transiciones válidas y rechaza las demás.</p>
+            <div class="states">
+                <div class="st"><span class="num">01</span><br><b>Creado</b>
+                    <p>El remito está registrado. Puede empaquetarse o cancelarse.</p>
+                </div>
+                <div class="st"><span class="num">02</span><br><b>Empaquetado</b>
+                    <p>Los ejemplares están preparados para el despacho.</p>
+                </div>
+                <div class="st"><span class="num">03</span><br><b>En tránsito</b>
+                    <p>El traslado está en curso hacia la sede destino.</p>
+                </div>
+                <div class="st"><span class="num">04</span><br><b>Recibido</b>
+                    <p>Se confirmó la recepción del remito en destino.</p>
+                </div>
+            </div>
+            <div class="split section">
+                <div class="tile ink">
+                    <div class="micro" style="color:var(--mint)">Clases reales del backend</div>
+                    <div style="font-size:17px;line-height:2.05;margin-top:8px">EstadoRemito <span
+                            style="color:var(--coral)">→</span> Creado<br>EstadoRemito <span
+                            style="color:var(--coral)">→</span> Empaquetado<br>EstadoRemito <span
+                            style="color:var(--coral)">→</span> EnTransito / Recibido / Cancelado</div>
+                </div>
+                <div class="tile">
+                    <div class="num">BENEFICIO</div>
+                    <h3 style="font-size:27px">Sin condicionales gigantes.</h3>
+                    <p>Las operaciones como <b>empaquetar()</b>, <b>despachar()</b> o <b>registrar_recepcion()</b> se
+                        delegan al estado correspondiente. Se conserva el historial de cambios.</p>
+                    <div class="tag" style="margin-top:17px">Cancelado: alternativa desde estados permitidos</div>
+                </div>
+            </div>
+        </section>
+        <section class="slide" aria-label="Patrón Observer">
+            <div class="folio"><span>05 / Patrones de diseño</span><span>Observer · Solo backend</span></div>
+            <div class="eyebrow">Diseño orientado a objetos</div>
+            <h2 class="h2">Observer<span style="color:var(--coral)">.</span> Un evento,<br>una notificación.</h2>
+            <p class="deck-sub" style="margin-bottom:8px">Nuestro código implementa las interfaces de sujeto y
+                observador, con modelos concretos que disparan correos al cambiar situaciones relevantes.</p>
+            <div class="diagramWrap"><svg class="diagram" viewBox="0 0 1090 395" role="img"
+                    aria-label="Diagrama Observer: ISujeto implementado por Reserva y SolicitudPrestamo, IObservador implementado por InterfazCorreo. Un sujeto notifica a sus observadores.">
+                    <defs>
+                        <marker id="triangle" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+                            <path d="M0 0 L11 6 L0 12 Z" fill="#ffffff" stroke="#334155" stroke-width="1.3" />
+                        </marker>
+                        <marker id="ahead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                            <path d="M0 0 L8 4 L0 8" fill="none" stroke="#334155" stroke-width="1.5" />
+                        </marker>
+                    </defs>
+                    <!-- abstract row -->
+                    <rect class="head" x="32" y="45" width="360" height="41" />
+                    <rect class="box" x="32" y="86" width="360" height="91" /><text class="label i" x="212" y="71"
+                        text-anchor="middle">ISujeto</text><text class="small" x="47" y="112">+
+                        suscribir(observador)</text><text class="small" x="47" y="136">+ quitar(observador)</text><text
+                        class="small" x="47" y="160">+ notificar(correo, evento)</text>
+                    <rect class="head" x="690" y="45" width="366" height="41" />
+                    <rect class="box" x="690" y="86" width="366" height="91" /><text class="label i" x="873" y="71"
+                        text-anchor="middle">IObservador</text><text class="small" x="707" y="118">+
+                        enviarNotificacion(correo, evento)</text><text class="tiny" x="707" y="144">Método
+                        abstracto</text>
+                    <!-- 1 to many assoc -->
+                    <path class="connector" d="M392 106 L690 106" /><text class="tiny" x="403" y="97">1</text><text
+                        class="tiny" x="664" y="97">0..*</text><text class="small" x="530" y="95">observadores</text>
+                    <!-- note -->
+                    <rect class="callout" x="445" y="16" width="195" height="57" rx="3" /><text class="small" x="457"
+                        y="37">Por cada observador:</text><text class="small" x="457"
+                        y="56">enviarNotificacion(...)</text>
+                    <path class="connector dash" d="M541 73 L541 106" />
+                    <!-- implementation -->
+                    <path class="connector dash" d="M170 263 L170 177" marker-end="url(#triangle)" />
+                    <path class="connector dash" d="M255 263 L255 177" marker-end="url(#triangle)" />
+                    <path class="connector dash" d="M873 261 L873 177" marker-end="url(#triangle)" />
+                    <rect class="concrete" x="19" y="263" width="194" height="74" /><text class="label" x="116" y="288"
+                        text-anchor="middle">Reserva</text><text class="small" x="116" y="313"
+                        text-anchor="middle">Sujeto concreto</text>
+                    <rect class="concrete" x="230" y="263" width="216" height="74" /><text class="label" x="338" y="288"
+                        text-anchor="middle">SolicitudPrestamo</text><text class="small" x="338" y="313"
+                        text-anchor="middle">Sujeto concreto</text>
+                    <rect class="concrete" x="729" y="263" width="286" height="74" /><text class="label" x="872" y="288"
+                        text-anchor="middle">InterfazCorreo</text><text class="small" x="872" y="313"
+                        text-anchor="middle">enviarNotificacion() → enviarCorreo()</text>
+                    <path class="connector" d="M873 337 L873 366 L540 366 L540 338" marker-end="url(#ahead)" /><text
+                        class="tiny" x="687" y="359">envía el correo</text>
+                    <rect class="callout" x="454" y="274" width="221" height="64" /><text class="small" x="566" y="294"
+                        text-anchor="middle">correo_service.py</text><text class="tiny" x="566" y="315"
+                        text-anchor="middle">smtplib · EmailMessage · SMTP SSL</text>
+                </svg>
+                <div class="caption"><span><strong>Equivalencia con el patrón:</strong> ISujeto / IObservador → sujetos
+                        concretos / observador concreto.</span><span><strong>Biblioteca estándar de Python:</strong>
+                        <code>smtplib</code> + <code>email.message.EmailMessage</code>.</span></div>
+            </div>
+            <div class="patternline"><span class="tag">Reserva LISTA</span><span class="tag">Reserva
+                    cancelada</span><span class="tag">Solicitud interbibliotecaria LISTA</span><span class="tag">Gmail ·
+                    SMTP_SSL : 465</span></div>
+        </section>
+        <section class="slide dark" aria-label="Autenticación y cierre">
+            <div class="folio"><span>07 / Identidad y seguridad</span><span>Cierre técnico</span></div>
+            <div class="eyebrow">Acceso para personal de bibliotecas</div>
+            <h2 class="h2">Una identidad.<br><span style="color:var(--coral)">Sin roles.</span> Con trazabilidad.</h2>
+            <div class="split section" style="grid-template-columns:1.17fr .83fr">
+                <div>
+                    <p class="deck-sub">Cada operador inicia sesión con sus credenciales. El backend valida el token en
+                        las peticiones protegidas e identifica al usuario que realiza cada operación.</p>
+                    <div class="authstats">
+                        <div class="tile" style="background:#ffffff;border-color:#e2e8f0;color:#0f172a">
+                            <div class="micro" style="color:#64748b">Vigencia del JWT</div><b style="color:#0f172a">8
+                                h</b>
+                            <p style="color:#475569">Expiración establecida con el claim <code>exp</code>.</p>
+                        </div>
+                        <div class="tile" style="background:#ffffff;border-color:#e2e8f0;color:#0f172a">
+                            <div class="micro" style="color:#64748b">Firma del token</div><b
+                                style="color:#0f172a">HS256</b>
+                            <p style="color:#475569">PyJWT y clave secreta persistente.</p>
+                        </div>
+                        <div class="tile" style="background:#ffffff;border-color:#e2e8f0;color:#0f172a">
+                            <div class="micro" style="color:#64748b">Contraseñas</div><b
+                                style="color:#0f172a">Argon2</b>
+                            <p style="color:#475569">Hash seguro; nunca texto plano.</p>
+                        </div>
+                    </div>
+                    <div class="tile" style="background:#1e293b;border-color:#334155;color:white;margin-top:15px">
+                        <div class="micro" style="color:var(--mint)">Flujo de autenticación</div>
+                        <div class="flowline"><span class="pill">Login</span><span class="tick">→</span><span
+                                class="pill">JWT</span><span class="tick">→</span><span class="pill">Bearer</span><span
+                                class="tick">→</span><span class="pill">Usuario activo</span></div>
+                        <p style="font-size:13px;margin-top:12px">Sin jerarquías ni permisos por rol: todos los
+                            operadores autenticados tienen el mismo alcance funcional.</p>
+                    </div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:20px;justify-content:center;align-items:stretch">
+                    <div
+                        style="display:flex;align-items:center;gap:22px;padding:25px 27px;background:#1b433b;border:1px solid #507769;border-radius:12px">
+                        <div
+                            style="width:78px;height:78px;border-radius:22px;background:var(--mint);color:var(--deep);display:grid;place-items:center;font-size:44px;font-weight:900;flex-shrink:0">
+                            ✓</div>
+                        <div>
+                            <div class="micro" style="color:var(--mint)">ACCESO SEGURO</div>
+                            <div style="font-size:25px;font-weight:850;color:var(--cream);margin-top:8px">JWT + Argon2
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tile"
+                        style="background:#ffffff;border:1px solid #e2e8f0;color:#0f172a;padding:23px 25px">
+                        <div class="micro" style="color:#64748b">SESIÓN</div>
+                        <p style="color:#24483e;font-size:17px;line-height:1.55;margin:12px 0 0">El frontend guarda el
+                            token en <b style="color:#16342e">sessionStorage</b>. Si vence o es inválido, el backend
+                            responde <b style="color:#16342e">401</b> y solicita iniciar sesión nuevamente.</p>
+                    </div>
+                </div>
+            </div>
+            <div
+                style="border-top:1px solid #6c8577;margin-top:22px;padding-top:12px;font-size:12px;color:#cbd5e1;letter-spacing:.09em">
+                RED DE BIBLIOTECAS / DESARROLLO · ARQUITECTURA · PATRONES · SEGURIDAD</div>
+        </section>
+    </main>
+    <footer class="footer"><span class="footbrand">RED / BIBLIOTECAS</span>
+        <div class="progress" aria-label="Progreso"><i id="progressFill"></i></div><span class="counter" id="counter">01
+            / 08</span><span style="font-size:11px;color:#cbd5e1;white-space:nowrap">F PANTALLA · P PDF</span>
+    </footer>
+    <script>
+        (() => { const slides = [...document.querySelectorAll('.slide')], bar = document.querySelector('#progressFill'), counter = document.querySelector('#counter'), prev = document.querySelector('#prev'), next = document.querySelector('#next'); let index = 0; function show(n) { index = Math.max(0, Math.min(slides.length - 1, n)); slides.forEach((s, i) => { s.classList.toggle('active', i === index); s.setAttribute('aria-hidden', i !== index); if (i === index) s.scrollTop = 0 }); counter.textContent = String(index + 1).padStart(2, '0') + ' / ' + String(slides.length).padStart(2, '0'); bar.style.width = ((index + 1) / slides.length * 100) + '%'; if (prev) prev.disabled = index === 0; if (next) next.disabled = index === slides.length - 1 } if (prev) prev.addEventListener('click', () => show(index - 1)); if (next) next.addEventListener('click', () => show(index + 1)); document.addEventListener('keydown', e => { if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); show(index + 1) } else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); show(index - 1) } else if (e.key.toLowerCase() === 'f') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.() } else if (e.key.toLowerCase() === 'p' && !e.ctrlKey && !e.metaKey) { window.print() } else if (e.key === 'Home') { show(0) } else if (e.key === 'End') { show(slides.length - 1) } }); let touchX = null; document.addEventListener('touchstart', e => { touchX = e.touches[0].clientX }, { passive: true }); document.addEventListener('touchend', e => { if (touchX === null) return; const dx = e.changedTouches[0].clientX - touchX; if (Math.abs(dx) > 70) show(index + (dx < 0 ? 1 : -1)); touchX = null }, { passive: true }); show(0) })();
+    </script>
+</body>
+
+</html>

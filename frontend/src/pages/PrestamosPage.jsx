@@ -6,6 +6,7 @@ import { StatusBadge } from '../components/Common/StatusBadge';
 import { FormErrors } from '../components/Common/FormErrors';
 
 const DIAS_VENCIMIENTO_PRESTAMO = 14;
+const MILISEGUNDOS_PLAZO_RETIRO = 24 * 60 * 60 * 1000;
 
 function fechaVencimientoDesde(fecha) {
   const d = new Date(fecha);
@@ -14,6 +15,14 @@ function fechaVencimientoDesde(fecha) {
   const month = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function formatearFechaLimiteRetiro(fecha) {
+  return new Intl.DateTimeFormat('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date(fecha));
 }
 
 function normalizarIsbn(isbn) {
@@ -64,16 +73,29 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
   const [entregandoId, setEntregandoId] = useState(null);
   const [soloActivos, setSoloActivos] = useState(false);
 
-  const libroSeleccionado = data.libros.find(
+  const ejemplaresDisponiblesEnSedeOrigen = data.ejemplares.filter((ejemplar) =>
+    ejemplarDisponibleEnSede(ejemplar, form.origen_id)
+  );
+  const librosDisponiblesEnSedeOrigen = data.libros.filter(
+    (libro) =>
+      libro.activo &&
+      libro.isbn &&
+      ejemplaresDisponiblesEnSedeOrigen.some(
+        (ejemplar) => ejemplar.libro_id === libro.id
+      )
+  );
+  const libroEnCatalogo = data.libros.find(
     (libro) =>
       libro.activo &&
       normalizarIsbn(libro.isbn) === normalizarIsbn(form.isbn)
   );
+  const libroSeleccionado = librosDisponiblesEnSedeOrigen.find(
+    (libro) => normalizarIsbn(libro.isbn) === normalizarIsbn(form.isbn)
+  );
   const ejemplaresDisponibles = libroSeleccionado
-    ? data.ejemplares.filter(
+    ? ejemplaresDisponiblesEnSedeOrigen.filter(
         (ejemplar) =>
-          ejemplar.libro_id === libroSeleccionado.id &&
-          ejemplarDisponibleEnSede(ejemplar, form.origen_id)
+          ejemplar.libro_id === libroSeleccionado.id
       )
     : [];
 
@@ -233,13 +255,11 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
               }
             />
             <datalist id="prestamo-isbn-libros">
-              {data.libros
-                .filter((libro) => libro.activo && libro.isbn)
-                .map((libro) => (
-                  <option key={libro.id} value={libro.isbn}>
-                    {libro.titulo}
-                  </option>
-                ))}
+              {librosDisponiblesEnSedeOrigen.map((libro) => (
+                <option key={libro.id} value={libro.isbn}>
+                  {libro.titulo}
+                </option>
+              ))}
             </datalist>
             {libroSeleccionado && (
               <span className="muted">
@@ -247,7 +267,11 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
               </span>
             )}
             {form.isbn.trim() && !libroSeleccionado && (
-              <span className="muted">No se encontró un libro con ese ISBN.</span>
+              <span className="muted">
+                {libroEnCatalogo
+                  ? 'No hay ejemplares disponibles de este libro en la sede de origen.'
+                  : 'No se encontró un libro con ese ISBN.'}
+              </span>
             )}
           </div>
 
@@ -267,11 +291,9 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
               ))}
             </select>
             <span className="muted">
-              {!libroSeleccionado
-                ? 'Ingresá el ISBN para buscar un libro.'
-                : ejemplaresDisponibles.length === 0
-                ? 'No hay ejemplares disponibles de este libro en la sede de origen.'
-                : 'Solo se muestran ejemplares disponibles del libro buscado.'}
+              {libroSeleccionado
+                ? 'Solo se muestran ejemplares disponibles del libro buscado.'
+                : 'Ingresá un ISBN con ejemplares disponibles en la sede de origen.'}
             </span>
           </div>
 
@@ -300,7 +322,7 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
                 Solicitudes interbibliotecarias ({solicitudesInterbibliotecarias.length})
               </h2>
               <p className="card-subtitle">
-                El préstamo se crea al entregar una solicitud recibida, dentro de las 24 horas.
+                Una vez recibida, la solicitud puede retirarse hasta el día siguiente.
               </p>
             </div>
           </div>
@@ -311,16 +333,18 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
                 <tr>
                   <th>Solicitud</th>
                   <th>Libro / Ejemplar</th>
+                  <th>Sede de origen</th>
+                  <th>Sede de destino</th>
                   <th>Socio</th>
                   <th>Estado</th>
-                  <th>Retiro disponible</th>
+                  <th>Retirar hasta</th>
                   <th>Acción</th>
                 </tr>
               </thead>
               <tbody>
                 {solicitudesInterbibliotecarias.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="empty-state">
+                    <td colSpan={8} className="empty-state">
                       No hay solicitudes interbibliotecarias pendientes.
                     </td>
                   </tr>
@@ -328,15 +352,13 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
                   const libro = maps.libroById.get(solicitud.libro_id);
                   const ejemplar = maps.ejemplarById.get(solicitud.ejemplar_id);
                   const socio = maps.socioById.get(solicitud.socio_id);
+                  const sedeOrigen = maps.sedeById.get(solicitud.origen_id);
+                  const sedeDestino = maps.sedeById.get(solicitud.retiro_id);
                   const limite = solicitud.inicio_disponibilidad
                     ? new Date(solicitud.inicio_disponibilidad).getTime() +
-                      24 * 60 * 60 * 1000
+                      MILISEGUNDOS_PLAZO_RETIRO
                     : null;
                   const vencida = limite !== null && Date.now() >= limite;
-                  const horasRestantes =
-                    limite !== null && !vencida
-                      ? Math.ceil((limite - Date.now()) / (60 * 60 * 1000))
-                      : null;
 
                   return (
                     <tr key={solicitud.id}>
@@ -347,6 +369,8 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
                           Ejemplar: {ejemplar?.codigo || '—'}
                         </div>
                       </td>
+                      <td>{sedeOrigen?.nombre || '—'}</td>
+                      <td>{sedeDestino?.nombre || '—'}</td>
                       <td>
                         {socio
                           ? `${socio.nombre} ${socio.apellido}`
@@ -357,7 +381,7 @@ export function PrestamosPage({ prefillEjemplarId = null }) {
                         {solicitud.estado === 'LISTA'
                           ? vencida
                             ? 'Plazo vencido'
-                            : `${horasRestantes} h restantes`
+                            : `Hasta el ${formatearFechaLimiteRetiro(limite)}`
                           : '—'}
                       </td>
                       <td>

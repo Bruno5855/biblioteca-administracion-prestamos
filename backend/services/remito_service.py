@@ -229,14 +229,24 @@ class RemitoService:
 
         try:
             transition(remito, usuario)
+            self._update_contents_for_state(remito)
+            resultado = self._to_dto(self.remito_repository.update(remito))
         except ValueError as error:
+            self.remito_repository.session.rollback()
+            if self.reserva_service is not None:
+                self.reserva_service.descartar_notificaciones()
             raise ConflictError(str(error)) from error
-        self._update_contents_for_state(remito)
-        resultado = self._to_dto(self.remito_repository.update(remito))
+        except SQLAlchemyError:
+            self.remito_repository.session.rollback()
+            if self.reserva_service is not None:
+                self.reserva_service.descartar_notificaciones()
+            raise
         # Notificar solo al recibir un envío de ida, después del commit.
         if remito.estado_actual == "Recibido":
             for detalle in remito.detalles:
                 solicitud = detalle.solicitud
+                if solicitud.reserva_id is not None:
+                    continue
                 if not self._es_remito_retorno(
                     solicitud, remito.origen_id, remito.destino_id
                 ):
@@ -272,6 +282,13 @@ class RemitoService:
         if solicitud.prestamo is not None:
             raise ConflictError(
                 "No se puede trasladar una solicitud que ya tiene un préstamo"
+            )
+        if (
+            solicitud.reserva is not None
+            and solicitud.reserva.estado.upper() != "ACTIVA"
+        ):
+            raise ConflictError(
+                "La reserva asociada ya no está activa"
             )
         if (
             solicitud.origen_id != origen_id
@@ -374,7 +391,10 @@ class RemitoService:
             elif remito.estado_actual == "EnTransito":
                 ejemplar.sede_actual_id = None
                 ejemplar.disponible = False
-                if not es_retorno:
+                if (
+                    not es_retorno
+                    and solicitud.estado.upper() != "CANCELADA"
+                ):
                     solicitud.estado = "EN_TRANSITO"
             elif remito.estado_actual == "Recibido":
                 ejemplar.sede_actual_id = remito.destino_id
@@ -383,16 +403,42 @@ class RemitoService:
                     ejemplar.disponible = ejemplar.condicion.upper() != "DAÑADO"
                     if ejemplar.disponible and self.reserva_service is not None:
                         self.reserva_service.assign_available_copy(ejemplar)
+                elif solicitud.estado.upper() == "CANCELADA":
+                    ejemplar.disponible = (
+                        ejemplar.condicion.upper() not in {"DAÑADO", "DANADO"}
+                    )
+                    if ejemplar.disponible and self.reserva_service is not None:
+                        self.reserva_service.assign_available_copy(ejemplar)
                 else:
                     solicitud.estado = "LISTA"
-                    solicitud.inicio_disponibilidad = datetime.now()
+                    ahora = datetime.now()
+                    solicitud.inicio_disponibilidad = ahora
+                    if (
+                        solicitud.reserva is not None
+                        and self.reserva_service is not None
+                    ):
+                        self.reserva_service.mark_reservation_ready(
+                            solicitud.reserva,
+                            ejemplar,
+                            ahora,
+                        )
             elif remito.estado_actual == "Cancelado":
                 ejemplar.sede_actual_id = remito.origen_id
                 if es_retorno:
                     ejemplar.disponible = False
                 else:
-                    ejemplar.disponible = True
                     solicitud.estado = "CANCELADA"
+                    if solicitud.reserva is not None and self.reserva_service is not None:
+                        self.reserva_service.cancel_from_remito(
+                            solicitud.reserva,
+                            ejemplar,
+                        )
+                    else:
+                        ejemplar.disponible = (
+                            ejemplar.condicion.upper() not in {"DAÑADO", "DANADO"}
+                        )
+                        if ejemplar.disponible and self.reserva_service is not None:
+                            self.reserva_service.assign_available_copy(ejemplar)
 
     @staticmethod
     def _to_dto(remito: Remito) -> RemitoDTO:
