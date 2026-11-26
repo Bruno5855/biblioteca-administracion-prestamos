@@ -27,7 +27,7 @@ class Creado(EstadoRemito):
             detalle.solicitud.ejemplar.disponible = False
         self._cambiar_estado(remito, Empaquetado(), usuario, ahora, actual)
 
-    def cancelar(self, remito: Remito, usuario: Usuario, ahora: datetime,
+    def cancelar(self, remito: Remito, usuario: Usuario, ahora: datetime, 
                  reservas: ReservaService | None) -> None:
         actual = self._cambio_actual(remito)
         self._validar_contenido(remito)
