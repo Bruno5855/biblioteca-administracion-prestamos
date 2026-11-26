@@ -33,3 +33,9 @@ class CambioEstadoRemito(Base):
 
     remito: Mapped[Remito] = relationship(back_populates="cambios_estado")
     usuario: Mapped[Usuario] = relationship(back_populates="cambios_estado_remito")
+
+    def sos_actual(self) -> bool:
+        return self.fecha_hora_fin is None
+
+    def set_fecha_hora_fin(self, fecha: datetime) -> None:
+        self.fecha_hora_fin = fecha

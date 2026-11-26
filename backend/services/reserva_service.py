@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from ..dtos.reserva_alta_dto import ReservaAltaDTO
 from ..models import Ejemplar, Prestamo, Reserva, SolicitudPrestamo
+from ..patrones.observer.interfaz_correo import InterfazCorreo
 from ..repositories.detalle_remito_repository import DetalleRemitoRepository
 from ..repositories.ejemplar_repository import EjemplarRepository
 from ..repositories.libro_repository import LibroRepository
@@ -14,7 +15,6 @@ from ..repositories.sede_repository import SedeRepository
 from ..repositories.socio_repository import SocioRepository
 from ..repositories.solicitud_prestamo_repository import SolicitudPrestamoRepository
 from ..repositories.usuario_repository import UsuarioRepository
-from .correo_service import notificar_por_correo
 from .base_service import BaseService
 from .exceptions import ConflictError
 
@@ -45,14 +45,14 @@ class ReservaService(BaseService[Reserva]):
         self.solicitud_repository = solicitud_repository
         self.detalle_remito_repository = detalle_remito_repository
         self.remito_repository = remito_repository
-        self._notificaciones_pendientes: list[tuple[Reserva, str, str]] = []
+        self._observador_correo = InterfazCorreo()
 
     @property
     def session(self) -> Session:
         return self.repository.session
 
     def create(self, datos: ReservaAltaDTO, creador_id: int) -> Reserva:
-        self.regularize_expired_reservations()
+        self.regularizar_reservas_vencidas()
         socio = self.socio_repository.get_by_id(datos.socio_id)
         if socio is None:
             raise LookupError(f"No existe el socio {datos.socio_id}")
@@ -117,14 +117,12 @@ class ReservaService(BaseService[Reserva]):
         try:
             self.session.add(reserva)
             self.session.flush()
-            self._assign_available_for_book(datos.libro_id)
+            self._asignar_disponibles_para_libro(datos.libro_id)
             self.session.commit()
         except SQLAlchemyError:
             self.session.rollback()
-            self.descartar_notificaciones()
             raise
 
-        self.publicar_notificaciones()
         self.session.refresh(reserva)
         return reserva
 
@@ -133,7 +131,7 @@ class ReservaService(BaseService[Reserva]):
         socio_id: int | None = None,
         estado: str | None = None,
     ) -> list[Reserva]:
-        self.regularize_expired_reservations()
+        self.regularizar_reservas_vencidas()
         if estado is not None and estado.strip().upper() not in {
             "ACTIVA",
             "LISTA",
@@ -144,13 +142,13 @@ class ReservaService(BaseService[Reserva]):
         return self.repository.find_filtered(socio_id, estado)
 
     def get_by_id(self, reserva_id: int) -> Reserva:
-        self.regularize_expired_reservations()
+        self.regularizar_reservas_vencidas()
         reserva = self.repository.get_by_id(reserva_id)
         if reserva is None:
             raise LookupError(f"No existe la reserva {reserva_id}")
         return reserva
 
-    def assign_available_copy(
+    def asignar_ejemplar_disponible(
         self,
         ejemplar: Ejemplar,
         now: datetime | None = None,
@@ -188,12 +186,9 @@ class ReservaService(BaseService[Reserva]):
                 reserva.estado = "CANCELADA"
                 reserva.ejemplar_id = None
                 self.session.flush()
-                self._notificaciones_pendientes.append(
-                    (
-                        reserva,
-                        reserva.socio.correo,
-                        "La reserva fue cancelada porque el socio no está habilitado",
-                    )
+                self._notificar_reserva(
+                    reserva,
+                    "La reserva fue cancelada porque el socio no está habilitado",
                 )
                 continue
 
@@ -216,13 +211,10 @@ class ReservaService(BaseService[Reserva]):
                 reserva.estado = "CANCELADA"
                 reserva.ejemplar_id = None
                 self.session.flush()
-                self._notificaciones_pendientes.append(
-                    (
-                        reserva,
-                        reserva.socio.correo,
-                        "La reserva fue cancelada por tener otra operación abierta "
-                        "para el mismo libro",
-                    )
+                self._notificar_reserva(
+                    reserva,
+                    "La reserva fue cancelada por tener otra operación abierta "
+                    "para el mismo libro",
                 )
                 continue
 
@@ -249,7 +241,7 @@ class ReservaService(BaseService[Reserva]):
                 return None
 
             if reserva.sede_retiro_id == ejemplar.sede_actual_id:
-                self._mark_ready(reserva, ejemplar, current_time)
+                self._marcar_lista(reserva, ejemplar, current_time)
             else:
                 solicitud = SolicitudPrestamo(
                     tipo="INTERBIBLIOTECARIO",
@@ -267,7 +259,7 @@ class ReservaService(BaseService[Reserva]):
             self.session.flush()
             return reserva
 
-    def mark_reservation_ready(
+    def marcar_reserva_lista(
         self,
         reserva: Reserva,
         ejemplar: Ejemplar,
@@ -281,9 +273,9 @@ class ReservaService(BaseService[Reserva]):
             raise ConflictError(
                 "La reserva no puede quedar lista con este ejemplar"
             )
-        self._mark_ready(reserva, ejemplar, now or datetime.now())
+        self._marcar_lista(reserva, ejemplar, now or datetime.now())
 
-    def cancel_from_remito(
+    def cancelar_desde_remito(
         self,
         reserva: Reserva,
         ejemplar: Ejemplar,
@@ -293,12 +285,9 @@ class ReservaService(BaseService[Reserva]):
         if reserva.estado.upper() in self.ESTADOS_ACTIVOS:
             reserva.estado = "CANCELADA"
             reserva.fecha_limite_retiro = None
-            self._notificaciones_pendientes.append(
-                (
-                    reserva,
-                    reserva.socio.correo,
-                    "La reserva fue cancelada porque se canceló su traslado.",
-                )
+            self._notificar_reserva(
+                reserva,
+                "La reserva fue cancelada porque se canceló su traslado.",
             )
         ejemplar.disponible = (
             ejemplar.sede_actual_id is not None
@@ -306,10 +295,10 @@ class ReservaService(BaseService[Reserva]):
         )
         self.session.flush()
         if ejemplar.disponible:
-            self.assign_available_copy(ejemplar, current_time)
+            self.asignar_ejemplar_disponible(ejemplar, current_time)
 
-    def cancel(self, reserva_id: int) -> Reserva:
-        self.regularize_expired_reservations()
+    def cancelar(self, reserva_id: int) -> Reserva:
+        self.regularizar_reservas_vencidas()
         reserva = self.repository.get_by_id(reserva_id)
         if reserva is None:
             raise LookupError(f"No existe la reserva {reserva_id}")
@@ -318,23 +307,23 @@ class ReservaService(BaseService[Reserva]):
                 f"No se puede cancelar una reserva en estado {reserva.estado}"
             )
 
-        self._cancel_reservation(
+        self._cancelar_reserva(
             reserva,
             datetime.now(),
             "La reserva fue cancelada.",
         )
-        self._commit()
+        self._confirmar_transaccion()
         self.session.refresh(reserva)
         return reserva
 
-    def withdraw(
+    def retirar(
         self,
         reserva_id: int,
         responsable_entrega_id: int,
         now: datetime | None = None,
     ) -> Reserva:
         current_time = now or datetime.now()
-        self.regularize_expired_reservations(current_time)
+        self.regularizar_reservas_vencidas(current_time)
         reserva = self.repository.get_by_id(reserva_id)
         if reserva is None:
             raise LookupError(f"No existe la reserva {reserva_id}")
@@ -345,8 +334,8 @@ class ReservaService(BaseService[Reserva]):
             reserva.fecha_limite_retiro is None
             or current_time >= reserva.fecha_limite_retiro
         ):
-            self._cancel_ready_reservation(reserva, current_time)
-            self._commit()
+            self._cancelar_reserva_lista(reserva, current_time)
+            self._confirmar_transaccion()
             raise ConflictError("Venció el plazo de retiro de la reserva")
 
         responsable = self.usuario_repository.get_by_id(responsable_entrega_id)
@@ -360,8 +349,8 @@ class ReservaService(BaseService[Reserva]):
             reserva.socio_id,
             current_time.date(),
         ):
-            self._cancel_ready_reservation(reserva, current_time)
-            self._commit()
+            self._cancelar_reserva_lista(reserva, current_time)
+            self._confirmar_transaccion()
             raise ConflictError(
                 "El socio ya no está habilitado para retirar la reserva"
             )
@@ -440,7 +429,7 @@ class ReservaService(BaseService[Reserva]):
                 )
             )
             reserva.estado = "ATENDIDA"
-            self._commit()
+            self._confirmar_transaccion()
         except SQLAlchemyError:
             self.session.rollback()
             raise
@@ -448,7 +437,7 @@ class ReservaService(BaseService[Reserva]):
         self.session.refresh(reserva)
         return reserva
 
-    def regularize_expired_reservations(
+    def regularizar_reservas_vencidas(
         self,
         now: datetime | None = None,
     ) -> int:
@@ -458,29 +447,29 @@ class ReservaService(BaseService[Reserva]):
             return 0
 
         for reserva in vencidas:
-            self._cancel_reservation(
+            self._cancelar_reserva(
                 reserva,
                 current_time,
                 "La reserva fue cancelada por vencimiento del plazo de retiro",
             )
-        self._commit()
+        self._confirmar_transaccion()
         return len(vencidas)
 
-    def has_ready_reservation(self, ejemplar_id: int) -> bool:
+    def tiene_reserva_lista(self, ejemplar_id: int) -> bool:
         return self.repository.has_ready_reservation(ejemplar_id)
 
-    def _cancel_ready_reservation(
+    def _cancelar_reserva_lista(
         self,
         reserva: Reserva,
         now: datetime,
     ) -> None:
-        self._cancel_reservation(
+        self._cancelar_reserva(
             reserva,
             now,
             "La reserva fue cancelada por vencimiento del plazo de retiro",
         )
 
-    def _assign_available_for_book(self, libro_id: int) -> None:
+    def _asignar_disponibles_para_libro(self, libro_id: int) -> None:
         disponibles = self.ejemplar_repository.find_available_for_book(libro_id)
 
         for ejemplar in disponibles:
@@ -491,13 +480,13 @@ class ReservaService(BaseService[Reserva]):
                     ejemplar.sede_actual_id,
                 )
             ):
-                self.assign_available_copy(ejemplar, local_only=True)
+                self.asignar_ejemplar_disponible(ejemplar, local_only=True)
 
         for ejemplar in disponibles:
             if ejemplar.disponible:
-                self.assign_available_copy(ejemplar)
+                self.asignar_ejemplar_disponible(ejemplar)
 
-    def _mark_ready(
+    def _marcar_lista(
         self,
         reserva: Reserva,
         ejemplar: Ejemplar,
@@ -508,19 +497,17 @@ class ReservaService(BaseService[Reserva]):
         reserva.inicio_disponibilidad = now
         reserva.fecha_limite_retiro = now + timedelta(hours=24)
         ejemplar.disponible = False
-        self._notificaciones_pendientes.append(
-            (
-                reserva,
-                reserva.socio.correo,
-                "¡Tu reserva está lista para retirar!\n\n"
-                f"Libro: {reserva.libro.titulo}\n"
-                f"Sede para retirarlo: {reserva.sede_retiro.nombre}\n"
-                "Retíralo hasta el "
-                f"{reserva.fecha_limite_retiro.strftime('%d/%m/%Y a las %H:%M')}.",
-            )
+        reserva.suscribir(self._observador_correo)
+        reserva.notificar(
+            reserva.socio.correo,
+            "¡Tu reserva está lista para retirar!\n\n"
+            f"Libro: {reserva.libro.titulo}\n"
+            f"Sede para retirarlo: {reserva.sede_retiro.nombre}\n"
+            "Retíralo hasta el "
+            f"{reserva.fecha_limite_retiro.strftime('%d/%m/%Y a las %H:%M')}.",
         )
 
-    def _cancel_reservation(
+    def _cancelar_reserva(
         self,
         reserva: Reserva,
         now: datetime,
@@ -571,11 +558,13 @@ class ReservaService(BaseService[Reserva]):
             and ejemplar.condicion.upper() not in {"DAÑADO", "DANADO"}
         ):
             ejemplar.disponible = True
-            self.assign_available_copy(ejemplar, now)
+            self.asignar_ejemplar_disponible(ejemplar, now)
 
-        self._notificaciones_pendientes.append(
-            (reserva, reserva.socio.correo, mensaje)
-        )
+        self._notificar_reserva(reserva, mensaje)
+
+    def _notificar_reserva(self, reserva: Reserva, mensaje: str) -> None:
+        reserva.suscribir(self._observador_correo)
+        reserva.notificar(reserva.socio.correo, mensaje)
 
     def _socio_habilitado(self, socio_id: int, today: date) -> bool:
         socio = self.socio_repository.get_by_id(socio_id)
@@ -585,23 +574,12 @@ class ReservaService(BaseService[Reserva]):
             and not self.repository.has_overdue_loan(socio_id, today)
         )
 
-    def _commit(self) -> None:
+    def _confirmar_transaccion(self) -> None:
         try:
             self.session.commit()
         except SQLAlchemyError:
             self.session.rollback()
-            self.descartar_notificaciones()
             raise
-        self.publicar_notificaciones()
-
-    def descartar_notificaciones(self) -> None:
-        self._notificaciones_pendientes.clear()
-
-    def publicar_notificaciones(self) -> None:
-        pendientes = self._notificaciones_pendientes
-        self._notificaciones_pendientes = []
-        for reserva, correo, evento in pendientes:
-            notificar_por_correo(reserva, correo, evento)
 
 
 def build_reserva_service(session: Session) -> ReservaService:

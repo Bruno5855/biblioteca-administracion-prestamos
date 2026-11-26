@@ -1,5 +1,4 @@
-from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -7,17 +6,15 @@ from ..dtos.remito_actualizacion_dto import RemitoActualizacionDTO
 from ..dtos.remito_alta_dto import RemitoAltaDTO
 from ..dtos.remito_dto import DetalleRemitoAltaDTO, RemitoDTO
 from ..models import DetalleRemito, Remito, SolicitudPrestamo, Usuario
+from ..patrones.observer.interfaz_correo import InterfazCorreo
+from ..patrones.state.estado_remito import EstadoRemito
 from ..repositories.detalle_remito_repository import DetalleRemitoRepository
 from ..repositories.remito_repository import RemitoRepository
 from ..repositories.sede_repository import SedeRepository
 from ..repositories.solicitud_prestamo_repository import SolicitudPrestamoRepository
 from ..repositories.usuario_repository import UsuarioRepository
-from .correo_service import notificar_por_correo
 from .exceptions import ConflictError
 from .reserva_service import ReservaService
-
-Transition = Callable[[Remito, Usuario], None]
-
 
 class RemitoService:
     def __init__(
@@ -35,6 +32,7 @@ class RemitoService:
         self.detalle_repository = detalle_repository
         self.solicitud_repository = solicitud_repository
         self.reserva_service = reserva_service
+        self._observador_correo = InterfazCorreo()
 
     def create(self, datos: RemitoAltaDTO, creador_id: int) -> RemitoDTO:
         numero = datos.numero
@@ -80,11 +78,11 @@ class RemitoService:
         except SQLAlchemyError:
             self.remito_repository.session.rollback()
             raise
-        return self._to_dto(created)
+        return self._convertir_a_dto(created)
 
     def get_all(self) -> list[RemitoDTO]:
         return [
-            self._to_dto(remito)
+            self._convertir_a_dto(remito)
             for remito in self.remito_repository.get_all()
         ]
 
@@ -92,9 +90,9 @@ class RemitoService:
         remito = self.remito_repository.get_by_id(remito_id)
         if remito is None:
             raise LookupError("Remito no encontrado")
-        return self._to_dto(remito)
+        return self._convertir_a_dto(remito)
 
-    def add_detail(
+    def agregar_detalle(
         self,
         remito_id: int,
         datos: DetalleRemitoAltaDTO,
@@ -129,7 +127,7 @@ class RemitoService:
 
         solicitud.ejemplar.disponible = False
         remito.detalles.append(DetalleRemito(solicitud=solicitud))
-        return self._to_dto(self.remito_repository.update(remito))
+        return self._convertir_a_dto(self.remito_repository.update(remito))
 
     def update(
         self,
@@ -170,7 +168,7 @@ class RemitoService:
         remito.numero = numero
         remito.origen = origen
         remito.destino = destino
-        return self._to_dto(self.remito_repository.update(remito))
+        return self._convertir_a_dto(self.remito_repository.update(remito))
 
     def delete(self, remito_id: int) -> bool:
         remito = self.remito_repository.get_by_id(remito_id)
@@ -184,39 +182,65 @@ class RemitoService:
             raise LookupError("Remito no encontrado")
         return True
 
-    def pack(self, remito_id: int, usuario_id: int) -> RemitoDTO:
-        return self._transition(
-            remito_id,
-            usuario_id,
-            Remito.empaquetar,
-            require_details=True,
-        )
+    def empaquetar(self, remito_id: int, usuario_id: int) -> RemitoDTO:
+        remito, usuario = self._obtener_remito_y_usuario(remito_id, usuario_id)
 
-    def dispatch(self, remito_id: int, usuario_id: int) -> RemitoDTO:
-        return self._transition(remito_id, usuario_id, Remito.despachar)
+        try:
+            remito.empaquetar(usuario, datetime.now())
+            return self._guardar_estado_actualizado(remito)
+        except ValueError as error:
+            self.remito_repository.session.rollback()
+            raise ConflictError(str(error)) from error
+        except SQLAlchemyError:
+            self.remito_repository.session.rollback()
+            raise
 
-    def register_receipt(
+    def despachar(self, remito_id: int, usuario_id: int) -> RemitoDTO:
+        remito, usuario = self._obtener_remito_y_usuario(remito_id, usuario_id)
+        try:
+            remito.despachar(usuario, datetime.now())
+            return self._guardar_estado_actualizado(remito)
+        except ValueError as error:
+            self.remito_repository.session.rollback()
+            raise ConflictError(str(error)) from error
+        except SQLAlchemyError:
+            self.remito_repository.session.rollback()
+            raise
+
+    def registrar_recepcion(
         self,
         remito_id: int,
         usuario_id: int,
     ) -> RemitoDTO:
-        return self._transition(
-            remito_id,
-            usuario_id,
-            Remito.registrar_recepcion,
-        )
+        remito, usuario = self._obtener_remito_y_usuario(remito_id, usuario_id)
+        try:
+            notificaciones = remito.registrar_recepcion(usuario, datetime.now(), self.reserva_service)
+            return self._guardar_estado_actualizado(remito, notificaciones)
+        except ValueError as error:
+            self.remito_repository.session.rollback()
+            raise ConflictError(str(error)) from error
+        except SQLAlchemyError:
+            self.remito_repository.session.rollback()
+            raise
 
-    def cancel(self, remito_id: int, usuario_id: int) -> RemitoDTO:
-        return self._transition(remito_id, usuario_id, Remito.cancelar)
+    def cancelar(self, remito_id: int, usuario_id: int) -> RemitoDTO:
+        remito, usuario = self._obtener_remito_y_usuario(remito_id, usuario_id)
+        try:
+            remito.cancelar(usuario, datetime.now(), self.reserva_service)
+            return self._guardar_estado_actualizado(remito)
+        except ValueError as error:
+            self.remito_repository.session.rollback()
+            raise ConflictError(str(error)) from error
+        except SQLAlchemyError:
+            self.remito_repository.session.rollback()
+            raise
 
-    def _transition(
+    def _obtener_remito_y_usuario(
         self,
         remito_id: int,
         usuario_id: int,
-        transition: Transition,
-        require_details: bool = False,
-    ) -> RemitoDTO:
-        remito = self.remito_repository.get_by_id(remito_id)
+    ) -> tuple[Remito, Usuario]:
+        remito = self.remito_repository.get_para_transicion(remito_id)
         if remito is None:
             raise LookupError("Remito no encontrado")
 
@@ -224,45 +248,16 @@ class RemitoService:
         if usuario is None or not usuario.activo:
             raise LookupError("No existe un usuario activo")
 
-        if require_details and not remito.detalles:
-            raise ConflictError("No se puede empaquetar un remito sin ejemplares")
+        return remito, usuario
 
-        try:
-            transition(remito, usuario)
-            self._update_contents_for_state(remito)
-            resultado = self._to_dto(self.remito_repository.update(remito))
-        except ValueError as error:
-            self.remito_repository.session.rollback()
-            if self.reserva_service is not None:
-                self.reserva_service.descartar_notificaciones()
-            raise ConflictError(str(error)) from error
-        except SQLAlchemyError:
-            self.remito_repository.session.rollback()
-            if self.reserva_service is not None:
-                self.reserva_service.descartar_notificaciones()
-            raise
-        # Notificar solo al recibir un envío de ida, después del commit.
-        if remito.estado_actual == "Recibido":
-            for detalle in remito.detalles:
-                solicitud = detalle.solicitud
-                if solicitud.reserva_id is not None:
-                    continue
-                if not self._es_remito_retorno(
-                    solicitud, remito.origen_id, remito.destino_id
-                ):
-                    fecha_limite = (
-                        solicitud.inicio_disponibilidad + timedelta(hours=24)
-                    )
-                    notificar_por_correo(
-                        solicitud,
-                        solicitud.socio.correo,
-                        "¡Tu libro ya está disponible para retirar!\n\n"
-                        f"Libro: {solicitud.libro.titulo}\n"
-                        f"Sede para retirarlo: {remito.destino.nombre}\n"
-                        f"Retíralo hasta el día {fecha_limite.strftime('%d/%m/%Y')}.",
-                    )
-        if self.reserva_service is not None:
-            self.reserva_service.publicar_notificaciones()
+    def _guardar_estado_actualizado(
+        self, remito: Remito,
+        notificaciones: list[tuple[SolicitudPrestamo, str, str]] | None = None,
+    ) -> RemitoDTO:
+        resultado = self._convertir_a_dto(self.remito_repository.update(remito))
+        for solicitud, correo, mensaje in notificaciones or []:
+            solicitud.suscribir(self._observador_correo)
+            solicitud.notificar(correo, mensaje)
         return resultado
 
     def _validar_solicitud_pendiente(
@@ -321,16 +316,7 @@ class RemitoService:
         origen_id: int,
         destino_id: int,
     ) -> bool:
-        ejemplar = solicitud.ejemplar
-        return (
-            solicitud.tipo.upper() == "INTERBIBLIOTECARIO"
-            and solicitud.estado.upper() == "DEVUELTA"
-            and solicitud.prestamo is not None
-            and solicitud.prestamo.fecha_devolucion is not None
-            and solicitud.retiro_id == origen_id
-            and ejemplar is not None
-            and ejemplar.sede_propietaria_id == destino_id
-        )
+        return EstadoRemito.es_retorno(solicitud, origen_id, destino_id)
 
     def _validar_solicitud_retorno(
         self,
@@ -374,74 +360,8 @@ class RemitoService:
         ):
             raise ConflictError("La solicitud ya tiene un remito de retorno")
 
-    def _update_contents_for_state(self, remito: Remito) -> None:
-        for detalle in remito.detalles:
-            solicitud = detalle.solicitud
-            ejemplar = solicitud.ejemplar
-            if ejemplar is None:
-                raise ConflictError("El detalle del remito no tiene un ejemplar asignado")
-
-            es_retorno = self._es_remito_retorno(
-                solicitud,
-                remito.origen_id,
-                remito.destino_id,
-            )
-            if remito.estado_actual == "Empaquetado":
-                ejemplar.disponible = False
-            elif remito.estado_actual == "EnTransito":
-                ejemplar.sede_actual_id = None
-                ejemplar.disponible = False
-                if (
-                    not es_retorno
-                    and solicitud.estado.upper() != "CANCELADA"
-                ):
-                    solicitud.estado = "EN_TRANSITO"
-            elif remito.estado_actual == "Recibido":
-                ejemplar.sede_actual_id = remito.destino_id
-                ejemplar.disponible = False
-                if es_retorno:
-                    ejemplar.disponible = ejemplar.condicion.upper() != "DAÑADO"
-                    if ejemplar.disponible and self.reserva_service is not None:
-                        self.reserva_service.assign_available_copy(ejemplar)
-                elif solicitud.estado.upper() == "CANCELADA":
-                    ejemplar.disponible = (
-                        ejemplar.condicion.upper() not in {"DAÑADO", "DANADO"}
-                    )
-                    if ejemplar.disponible and self.reserva_service is not None:
-                        self.reserva_service.assign_available_copy(ejemplar)
-                else:
-                    solicitud.estado = "LISTA"
-                    ahora = datetime.now()
-                    solicitud.inicio_disponibilidad = ahora
-                    if (
-                        solicitud.reserva is not None
-                        and self.reserva_service is not None
-                    ):
-                        self.reserva_service.mark_reservation_ready(
-                            solicitud.reserva,
-                            ejemplar,
-                            ahora,
-                        )
-            elif remito.estado_actual == "Cancelado":
-                ejemplar.sede_actual_id = remito.origen_id
-                if es_retorno:
-                    ejemplar.disponible = False
-                else:
-                    solicitud.estado = "CANCELADA"
-                    if solicitud.reserva is not None and self.reserva_service is not None:
-                        self.reserva_service.cancel_from_remito(
-                            solicitud.reserva,
-                            ejemplar,
-                        )
-                    else:
-                        ejemplar.disponible = (
-                            ejemplar.condicion.upper() not in {"DAÑADO", "DANADO"}
-                        )
-                        if ejemplar.disponible and self.reserva_service is not None:
-                            self.reserva_service.assign_available_copy(ejemplar)
-
     @staticmethod
-    def _to_dto(remito: Remito) -> RemitoDTO:
+    def _convertir_a_dto(remito: Remito) -> RemitoDTO:
         return RemitoDTO(
             id=remito.id,
             numero=remito.numero,
@@ -467,6 +387,7 @@ class RemitoService:
                     "fecha_hora_inicio": cambio.fecha_hora_inicio,
                     "fecha_hora_fin": cambio.fecha_hora_fin,
                     "usuario_id": cambio.usuario_id,
+                    "usuario_nombre": cambio.usuario.nombre_usuario,
                 }
                 for cambio in remito.cambios_estado
             ],

@@ -14,6 +14,8 @@ if TYPE_CHECKING:
     from .detalle_remito import DetalleRemito
     from .sede import Sede
     from .usuario import Usuario
+    from .solicitud import SolicitudPrestamo
+    from ..services.reserva_service import ReservaService
     from ..patrones.state.estado_remito import EstadoRemito
 
 
@@ -83,27 +85,22 @@ class Remito(Base):
     def estado(self, nuevo_estado: EstadoRemito) -> None:
         self.estado_actual = nuevo_estado.nombre
 
-    def _transicionar(self, nuevo_estado: EstadoRemito, usuario: Usuario) -> None:
-        ahora = datetime.now()
-        if self.cambios_estado:
-            self.cambios_estado[-1].fecha_hora_fin = ahora
+    def set_estado(self, nuevo_estado: EstadoRemito) -> None:
         self.estado = nuevo_estado
-        self.cambios_estado.append(
-            CambioEstadoRemito(
-                estado=nuevo_estado.nombre,
-                fecha_hora_inicio=ahora,
-                usuario=usuario,
-            )
-        )
 
-    def empaquetar(self, usuario: Usuario) -> None:
-        self.estado.empaquetar(self, usuario)
+    def agregar_cambio_estado(self, cambio: CambioEstadoRemito) -> None:
+        self.cambios_estado.append(cambio)
 
-    def despachar(self, usuario: Usuario) -> None:
-        self.estado.despachar(self, usuario)
+    def empaquetar(self, usuario: Usuario, ahora: datetime) -> None:
+        self.estado.empaquetar(self, usuario, ahora)
 
-    def registrar_recepcion(self, usuario: Usuario) -> None:
-        self.estado.registrar_recepcion(self, usuario)
+    def despachar(self, usuario: Usuario, ahora: datetime) -> None:
+        self.estado.despachar(self, usuario, ahora)
 
-    def cancelar(self, usuario: Usuario) -> None:
-        self.estado.cancelar(self, usuario)
+    def registrar_recepcion(self, usuario: Usuario, ahora: datetime,
+                            reservas: ReservaService | None = None) -> list[tuple[SolicitudPrestamo, str, str]]:
+        return self.estado.registrar_recepcion(self, usuario, ahora, reservas)
+
+    def cancelar(self, usuario: Usuario, ahora: datetime,
+                 reservas: ReservaService | None = None) -> None:
+        self.estado.cancelar(self, usuario, ahora, reservas)

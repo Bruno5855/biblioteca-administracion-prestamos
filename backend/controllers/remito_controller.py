@@ -1,5 +1,3 @@
-from collections.abc import Callable
-
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
@@ -65,7 +63,7 @@ def add_detail(
     datos: DetalleRemitoAltaDTO,
     service: RemitoService = Depends(_get_service),
 ) -> RemitoDTO:
-    return service.add_detail(remito_id, datos)
+    return service.agregar_detalle(remito_id, datos)
 
 
 @router.put("/{remito_id}", response_model=RemitoDTO)
@@ -93,7 +91,7 @@ def pack(
     service: RemitoService = Depends(_get_service),
     operador: Usuario = Depends(get_current_operator),
 ) -> RemitoDTO:
-    return _execute_transition(service.pack, remito_id, operador.id)
+    return service.empaquetar(remito_id, operador.id)
 
 
 @router.post("/{remito_id}/despachar", response_model=RemitoDTO)
@@ -102,7 +100,7 @@ def dispatch(
     service: RemitoService = Depends(_get_service),
     operador: Usuario = Depends(get_current_operator),
 ) -> RemitoDTO:
-    return _execute_transition(service.dispatch, remito_id, operador.id)
+    return service.despachar(remito_id, operador.id)
 
 
 @router.post("/{remito_id}/registrar-recepcion", response_model=RemitoDTO)
@@ -111,11 +109,7 @@ def register_receipt(
     service: RemitoService = Depends(_get_service),
     operador: Usuario = Depends(get_current_operator),
 ) -> RemitoDTO:
-    return _execute_transition(
-        service.register_receipt,
-        remito_id,
-        operador.id,
-    )
+    return service.registrar_recepcion(remito_id, operador.id)
 
 
 @router.post("/{remito_id}/cancelar", response_model=RemitoDTO)
@@ -124,12 +118,4 @@ def cancel(
     service: RemitoService = Depends(_get_service),
     operador: Usuario = Depends(get_current_operator),
 ) -> RemitoDTO:
-    return _execute_transition(service.cancel, remito_id, operador.id)
-
-
-def _execute_transition(
-    transition: Callable[[int, int], RemitoDTO],
-    remito_id: int,
-    usuario_id: int,
-) -> RemitoDTO:
-    return transition(remito_id, usuario_id)
+    return service.cancelar(remito_id, operador.id)

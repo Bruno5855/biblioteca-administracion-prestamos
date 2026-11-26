@@ -17,6 +17,7 @@ class CambioEstadoRemitoRespuestaDTO(BaseModel):
     fecha_hora_inicio: datetime
     fecha_hora_fin: datetime | None
     usuario_id: int
+    usuario_nombre: str
 
 
 class RemitoDTO(BaseModel):

@@ -281,7 +281,7 @@ export function RemitosPage() {
                             </span>
                           )}
                           <span className="muted">
-                            (Op: #{c.usuario_id})
+                            (Operador: {c.usuario_nombre || `#${c.usuario_id}`})
                           </span>
                         </div>
                       </div>

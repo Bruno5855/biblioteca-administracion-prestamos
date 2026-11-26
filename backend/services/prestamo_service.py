@@ -242,8 +242,6 @@ class PrestamoService(BaseService[Prestamo]):
                 self.session.refresh(remito)
         except SQLAlchemyError:
             self.session.rollback()
-            if self.reserva_service is not None:
-                self.reserva_service.descartar_notificaciones()
             raise
 
         return PrestamoAltaRespuestaDTO(
@@ -446,7 +444,7 @@ class PrestamoService(BaseService[Prestamo]):
                 if ejemplar.sede_propietaria_id == sede_recepcion.id:
                     ejemplar.disponible = True
                     if self.reserva_service is not None:
-                        self.reserva_service.assign_available_copy(ejemplar)
+                        self.reserva_service.asignar_ejemplar_disponible(ejemplar)
 
             if (
                 condicion_normalizada == "APTO"
@@ -469,12 +467,8 @@ class PrestamoService(BaseService[Prestamo]):
 
             self.session.commit()
             self.session.refresh(prestamo)
-            if self.reserva_service is not None:
-                self.reserva_service.publicar_notificaciones()
         except SQLAlchemyError:
             self.session.rollback()
-            if self.reserva_service is not None:
-                self.reserva_service.descartar_notificaciones()
             raise
 
         return DevolucionDTO(

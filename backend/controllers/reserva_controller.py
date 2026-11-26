@@ -50,7 +50,7 @@ def withdraw(
     session: Session = Depends(obtener_session),
     operador: Usuario = Depends(get_current_operator),
 ) -> ReservaDTO:
-    reserva = build_reserva_service(session).withdraw(
+    reserva = build_reserva_service(session).retirar(
         reserva_id,
         operador.id,
     )
@@ -62,5 +62,5 @@ def cancel(
     reserva_id: int,
     session: Session = Depends(obtener_session),
 ) -> ReservaDTO:
-    reserva = build_reserva_service(session).cancel(reserva_id)
+    reserva = build_reserva_service(session).cancelar(reserva_id)
     return ReservaDTO.model_validate(reserva)

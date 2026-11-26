@@ -43,7 +43,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     try:
         with app.state.session_factory() as session:
-            build_reserva_service(session).regularize_expired_reservations()
+            build_reserva_service(session).regularizar_reservas_vencidas()
         yield
     finally:
         engine.dispose()
