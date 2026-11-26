@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { BookOpen, CopyPlus, Edit3 } from 'lucide-react';
 import { useBibliotecaController } from '../controllers/BibliotecaContext';
-import { CONDICIONES_EJEMPLAR } from '../domain/CatalogoExpert';
+import {
+  CONDICIONES_EJEMPLAR,
+  esCondicionDanada,
+} from '../domain/CatalogoExpert';
 import { StatusBadge } from '../components/Common/StatusBadge';
 import { FormErrors } from '../components/Common/FormErrors';
 
@@ -390,7 +393,7 @@ export function CatalogoPage() {
                         </td>
                         <td>
                           <StatusBadge
-                            status={ej.condicion === 'Dañado' ? 'Dañado' : 'LOCAL'}
+                            status={esCondicionDanada(ej.condicion) ? 'Dañado' : 'LOCAL'}
                             label={ej.condicion}
                           />
                         </td>

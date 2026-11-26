@@ -787,6 +787,10 @@ export function BibliotecaProvider({ children }) {
   const registrarDevolucion = useCallback(
     async (prestamoId, { condicion_devolucion, observaciones_devolucion }) => {
       const prestamo = data.prestamos.find((p) => p.id === Number(prestamoId));
+      const solicitud = data.solicitudes_prestamo.find(
+        (item) => item.id === prestamo?.solicitud_id
+      );
+      const socio = data.socios.find((item) => item.id === solicitud?.socio_id);
       const validacion = PrestamoExpert.validarDevolucion({
         prestamo,
         condicionDevolucion: condicion_devolucion,
@@ -801,10 +805,7 @@ export function BibliotecaProvider({ children }) {
         result = await bibliotecaService.registrarDevolucion(prestamoId, {
           condicion_devolucion,
           observaciones_devolucion,
-          sede_recepcion_id:
-            data.solicitudes_prestamo.find(
-              (solicitud) => solicitud.id === prestamo.solicitud_id
-            )?.retiro_id,
+          sede_recepcion_id: solicitud?.retiro_id,
         });
       } catch (error) {
         return {
@@ -824,9 +825,22 @@ export function BibliotecaProvider({ children }) {
         type: DOMAIN_EVENTS.PRESTAMO_DEVUELTO,
         severity: condicion_devolucion === 'Dañado' ? 'warning' : 'success',
         title: `Devolución registrada (Préstamo #${prestamo.id})`,
-        message: `Condición: ${condicion_devolucion}.`,
+        message:
+          condicion_devolucion === 'Dañado'
+            ? `Condición: ${condicion_devolucion}. El socio quedó inhabilitado para préstamos y reservas.`
+            : `Condición: ${condicion_devolucion}.`,
         entityRef: `PREST-${prestamo.id}`,
       });
+
+      if (condicion_devolucion === 'Dañado' && socio?.activo) {
+        bibliotecaEventBus.notify({
+          type: DOMAIN_EVENTS.SOCIO_ESTADO_CAMBIADO,
+          severity: 'warning',
+          title: 'Socio inhabilitado por devolución dañada',
+          message: `${socio.nombre} ${socio.apellido} ahora está INHABILITADO para préstamos y reservas.`,
+          entityRef: `SOCIO-${socio.id}`,
+        });
+      }
 
       if (result.ejemplarActualizado) {
         bibliotecaEventBus.notify({
@@ -842,7 +856,7 @@ export function BibliotecaProvider({ children }) {
 
       return { ok: true, errores: [] };
     },
-    [data.prestamos, data.solicitudes_prestamo, reloadData]
+    [data.prestamos, data.socios, data.solicitudes_prestamo, reloadData]
   );
 
   const value = useMemo(

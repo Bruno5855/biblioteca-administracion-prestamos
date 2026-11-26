@@ -428,6 +428,7 @@ class PrestamoService(BaseService[Prestamo]):
             if condicion_normalizada == "DAÑADO":
                 ejemplar.condicion = "DAÑADO"
                 ejemplar.disponible = False
+                solicitud.socio.activo = False
                 inhabilitacion = Inhabilitacion(
                     prestamo_id=prestamo.id,
                     fecha_apertura=ahora,

@@ -2,7 +2,10 @@ import React, { useState } from 'react';
 import { RotateCcw, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useBibliotecaController } from '../controllers/BibliotecaContext';
 import { PrestamoExpert } from '../domain/PrestamoExpert';
-import { CONDICIONES_EJEMPLAR } from '../domain/CatalogoExpert';
+import {
+  CONDICIONES_EJEMPLAR,
+  esCondicionDanada,
+} from '../domain/CatalogoExpert';
 import { StatusBadge } from '../components/Common/StatusBadge';
 import { FormErrors } from '../components/Common/FormErrors';
 
@@ -107,7 +110,7 @@ export function DevolucionesPage() {
             </select>
             {condicion === 'Dañado' && (
               <span style={{ fontSize: '0.78rem', color: '#dc2626' }}>
-                Al registrar estado &quot;Dañado&quot;, el ejemplar quedará NO DISPONIBLE para reparación.
+                Al registrar estado &quot;Dañado&quot;, el ejemplar quedará NO DISPONIBLE para reparación y el socio será inhabilitado para préstamos y reservas.
               </span>
             )}
           </div>
@@ -240,9 +243,15 @@ export function DevolucionesPage() {
                         <td>
                           <StatusBadge
                             status={
-                              p.condicion_devolucion === 'Dañado' ? 'Dañado' : 'ACTIVO'
+                              esCondicionDanada(p.condicion_devolucion)
+                                ? 'Dañado'
+                                : 'ACTIVO'
                             }
-                            label={p.condicion_devolucion}
+                            label={
+                              esCondicionDanada(p.condicion_devolucion)
+                                ? 'Dañado'
+                                : p.condicion_devolucion
+                            }
                           />
                         </td>
                         <td className="muted">

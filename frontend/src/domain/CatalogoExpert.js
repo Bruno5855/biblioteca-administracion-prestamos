@@ -9,6 +9,11 @@ export const CONDICIONES_EJEMPLAR = [
   'Dañado',
 ];
 
+export const esCondicionDanada = (condicion) =>
+  ['DAÑADO', 'DANADO', 'DAÑADA', 'DANADA'].includes(
+    String(condicion ?? '').trim().toUpperCase()
+  );
+
 export const CatalogoExpert = {
   validarLibro(datos, librosExistentes, editingId = null) {
     const errores = [];
