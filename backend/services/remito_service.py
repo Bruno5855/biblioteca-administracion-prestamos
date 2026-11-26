@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -12,6 +12,7 @@ from ..repositories.remito_repository import RemitoRepository
 from ..repositories.sede_repository import SedeRepository
 from ..repositories.solicitud_prestamo_repository import SolicitudPrestamoRepository
 from ..repositories.usuario_repository import UsuarioRepository
+from .correo_service import notificar_por_correo
 from .exceptions import ConflictError
 from .reserva_service import ReservaService
 
@@ -231,7 +232,28 @@ class RemitoService:
         except ValueError as error:
             raise ConflictError(str(error)) from error
         self._update_contents_for_state(remito)
-        return self._to_dto(self.remito_repository.update(remito))
+        resultado = self._to_dto(self.remito_repository.update(remito))
+        # Notificar solo al recibir un envío de ida, después del commit.
+        if remito.estado_actual == "Recibido":
+            for detalle in remito.detalles:
+                solicitud = detalle.solicitud
+                if not self._es_remito_retorno(
+                    solicitud, remito.origen_id, remito.destino_id
+                ):
+                    fecha_limite = (
+                        solicitud.inicio_disponibilidad + timedelta(hours=24)
+                    )
+                    notificar_por_correo(
+                        solicitud,
+                        solicitud.socio.correo,
+                        "¡Tu libro ya está disponible para retirar!\n\n"
+                        f"Libro: {solicitud.libro.titulo}\n"
+                        f"Sede para retirarlo: {remito.destino.nombre}\n"
+                        f"Retíralo hasta el día {fecha_limite.strftime('%d/%m/%Y')}.",
+                    )
+        if self.reserva_service is not None:
+            self.reserva_service.publicar_notificaciones()
+        return resultado
 
     def _validar_solicitud_pendiente(
         self,

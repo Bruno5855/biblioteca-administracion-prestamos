@@ -17,6 +17,7 @@ from .controllers.reserva_controller import router as reserva_router
 from .controllers.sede_controller import router as sede_router
 from .controllers.socio_controller import router as socio_router
 from .controllers.solicitud_prestamo_controller import router as solicitud_prestamo_router
+from .controllers.usuario_controller import router as usuario_router
 from .database import inicializar_base_de_datos
 from .auth import get_current_operator
 from .security import get_jwt_secret
@@ -114,6 +115,7 @@ app.include_router(remito_router, dependencies=[Depends(get_current_operator)])
 app.include_router(reserva_router, dependencies=[Depends(get_current_operator)])
 app.include_router(sede_router, dependencies=[Depends(get_current_operator)])
 app.include_router(socio_router, dependencies=[Depends(get_current_operator)])
+app.include_router(usuario_router, dependencies=[Depends(get_current_operator)])
 app.include_router(
     solicitud_prestamo_router,
     dependencies=[Depends(get_current_operator)],

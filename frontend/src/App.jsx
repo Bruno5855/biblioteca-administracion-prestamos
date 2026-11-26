@@ -15,6 +15,7 @@ import { DisponibilidadPage } from './pages/DisponibilidadPage';
 import { ReservasPage } from './pages/ReservasPage';
 import { DevolucionesPage } from './pages/DevolucionesPage';
 import { ReportesPage } from './pages/ReportesPage';
+import { UsuariosPage } from './pages/UsuariosPage';
 import { LoginPage } from './pages/LoginPage';
 import { apiClient } from './services/apiClient';
 
@@ -43,6 +44,8 @@ function AppShell({ operator, onLogout }) {
         return <SedesPage />;
       case 'socios':
         return <SociosPage />;
+      case 'usuarios':
+        return <UsuariosPage />;
       case 'catalogo':
         return <CatalogoPage />;
       case 'prestamos':
@@ -85,7 +88,6 @@ function AppShell({ operator, onLogout }) {
         <Topbar
           activeView={activeView}
           onOpenSidebar={() => setSidebarOpen(true)}
-          operator={operator}
           onLogout={onLogout}
         />
         <main className="page-content">

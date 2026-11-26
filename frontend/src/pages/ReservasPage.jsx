@@ -4,17 +4,61 @@ import { useBibliotecaController } from '../controllers/BibliotecaContext';
 import { StatusBadge } from '../components/Common/StatusBadge';
 import { FormErrors } from '../components/Common/FormErrors';
 
+function obtenerLibrosReservables(libros, ejemplares, sedeId) {
+  if (!sedeId) return [];
+
+  const sedeIdNumerica = Number(sedeId);
+  return libros.filter((libro) => {
+    const ejemplaresDelLibro = ejemplares.filter(
+      (ejemplar) => ejemplar.libro_id === libro.id
+    );
+    const tieneEjemplaresEnLaRed = ejemplaresDelLibro.length > 0;
+    const tieneEjemplarDisponibleEnSede = ejemplaresDelLibro.some(
+      (ejemplar) =>
+        ejemplar.activo &&
+        ejemplar.disponible &&
+        ejemplar.sede_actual_id === sedeIdNumerica
+    );
+
+    return (
+      libro.activo &&
+      tieneEjemplaresEnLaRed &&
+      !tieneEjemplarDisponibleEnSede
+    );
+  });
+}
+
 export function ReservasPage({ prefillLibroId = null }) {
   const { data, maps, crearReserva, retirarReserva, cancelarReserva } =
     useBibliotecaController();
 
   const [form, setForm] = useState({
     socio_id: '',
-    libro_id: prefillLibroId ? String(prefillLibroId) : '',
-    sede_retiro_id: '1',
+    libro_id: '',
+    sede_retiro_id: '',
   });
   const [errores, setErrores] = useState([]);
   const [actionErrors, setActionErrors] = useState([]);
+  const librosReservables = obtenerLibrosReservables(
+    data.libros,
+    data.ejemplares,
+    form.sede_retiro_id
+  );
+
+  const handleSedeChange = (event) => {
+    const sede_retiro_id = event.target.value;
+    const librosEnSede = obtenerLibrosReservables(
+      data.libros,
+      data.ejemplares,
+      sede_retiro_id
+    );
+    const libroPrefijado = librosEnSede.some(
+      (libro) => libro.id === Number(prefillLibroId)
+    )
+      ? String(prefillLibroId)
+      : '';
+    setForm({ ...form, sede_retiro_id, libro_id: libroPrefijado });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -24,7 +68,7 @@ export function ReservasPage({ prefillLibroId = null }) {
       return;
     }
     setErrores([]);
-    setForm({ socio_id: '', libro_id: '', sede_retiro_id: '1' });
+    setForm({ socio_id: '', libro_id: '', sede_retiro_id: '' });
   };
 
   const handleRetirar = async (reserva) => {
@@ -63,6 +107,45 @@ export function ReservasPage({ prefillLibroId = null }) {
           <FormErrors errores={errores} />
 
           <div className="form-field">
+            <label>Sede de Retiro *</label>
+            <select value={form.sede_retiro_id} onChange={handleSedeChange}>
+              <option value="">-- Seleccionar sede --</option>
+              {data.sedes.map((s) => (
+                <option key={s.id} value={s.id} disabled={!s.activa}>
+                  {s.nombre} {!s.activa ? '⛔ BAJA' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-field">
+            <label>Libro disponible para reservar *</label>
+            <select
+              disabled={!form.sede_retiro_id || librosReservables.length === 0}
+              value={form.libro_id}
+              onChange={(e) => setForm({ ...form, libro_id: e.target.value })}
+            >
+              <option value="">
+                {!form.sede_retiro_id
+                  ? '-- Primero seleccionar sede --'
+                  : librosReservables.length === 0
+                  ? '-- No hay libros reservables en esta sede --'
+                  : '-- Seleccionar libro --'}
+              </option>
+              {librosReservables.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.titulo} — {l.autor}
+                </option>
+              ))}
+            </select>
+            <p className="muted">
+              {form.sede_retiro_id
+                ? 'Se muestran libros con ejemplares en la red, pero sin copias disponibles en esta sede.'
+                : 'Selecciona primero la sede para consultar los libros reservables.'}
+            </p>
+          </div>
+
+          <div className="form-field">
             <label>Socio *</label>
             <select
               value={form.socio_id}
@@ -73,37 +156,6 @@ export function ReservasPage({ prefillLibroId = null }) {
                 <option key={s.id} value={s.id}>
                   {s.nombre} {s.apellido} (DNI {s.dni}){' '}
                   {!s.activo ? '⛔ INHABILITADO' : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-field">
-            <label>Libro del Catálogo *</label>
-            <select
-              value={form.libro_id}
-              onChange={(e) => setForm({ ...form, libro_id: e.target.value })}
-            >
-              <option value="">-- Seleccionar libro --</option>
-              {data.libros.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.titulo} — {l.autor}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-field">
-            <label>Sede de Retiro *</label>
-            <select
-              value={form.sede_retiro_id}
-              onChange={(e) =>
-                setForm({ ...form, sede_retiro_id: e.target.value })
-              }
-            >
-              {data.sedes.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nombre} {!s.activa ? '⛔ BAJA' : ''}
                 </option>
               ))}
             </select>

@@ -63,6 +63,10 @@ export const bibliotecaService = {
     return apiClient.patch(`/socios/${id}/${accion}`).then(DataAdapters.socio);
   },
 
+  async createUsuario(payload) {
+    return apiClient.post('/usuarios', payload);
+  },
+
   async createLibro(payload) {
     return apiClient.post('/libros', payload).then(DataAdapters.libro);
   },

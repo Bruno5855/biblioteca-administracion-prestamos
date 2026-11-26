@@ -3,7 +3,7 @@ import { Bell, Menu, CheckCheck, Trash2, LogOut } from 'lucide-react';
 import { useNotificationObserver } from '../../controllers/useObserverSubscriptions';
 import { NAV_ITEMS } from './Sidebar';
 
-export function Topbar({ activeView, onOpenSidebar, operator, onLogout }) {
+export function Topbar({ activeView, onOpenSidebar, onLogout }) {
   const [openNotif, setOpenNotif] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const { notifications, unreadCount, markAllAsRead, clearHistory } =
@@ -26,7 +26,6 @@ export function Topbar({ activeView, onOpenSidebar, operator, onLogout }) {
       </div>
 
       <div className="topbar-right">
-        <span className="topbar-operator">{operator?.nombre_usuario}</span>
         <button
           className="btn btn-outline btn-sm"
           onClick={async () => {
@@ -91,7 +90,7 @@ export function Topbar({ activeView, onOpenSidebar, operator, onLogout }) {
               }}
             >
               <strong style={{ fontSize: '0.88rem' }}>
-                Centro de Notificaciones (Observer)
+                Centro de Notificaciones
               </strong>
               <div className="actions-row">
                 <button

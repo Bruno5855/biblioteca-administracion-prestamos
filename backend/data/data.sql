@@ -1,18 +1,20 @@
--- Encargados de las tres sedes. Las claves se almacenan como hashes Argon2.
-INSERT INTO usuarios
-    (id, nombre_usuario, hash_clave, activo)
+-- El inventario arranca limpio: no quedan prestamos, solicitudes, reservas
+-- ni remitos asociados a los ejemplares.
+-- DELETE FROM cambios_estado_remito;
+-- DELETE FROM detalles_remito;
+-- DELETE FROM remitos;
+-- DELETE FROM prestamos;
+-- DELETE FROM solicitudes_prestamo;
+-- DELETE FROM reservas;
+
+-- Usuarios de ejemplo para desarrollo. Contraseña de los tres: 1234.
+-- No usar estas credenciales en entornos expuestos.
+INSERT INTO usuarios (nombre_usuario, hash_clave, activo)
 VALUES
-    (1, 'encargado_centro', '$argon2id$v=19$m=65536,t=3,p=4$5ts1mNkgYVqWMOSW+Z09wg$Q3YEqhtIBfJlQ7BMYKTZZVsFq3jwVx+mPbWzsI8G4Nc', 1),
-    (2, 'encargado_norte', '$argon2id$v=19$m=65536,t=3,p=4$5bXm/oh0Gxwh+f9u8qFKhQ$qHMwU0qRKukDeZdWRqPuVIhI2kCO6VWCu81Ahb9GTSM', 1),
-    (3, 'encargado_sur', '$argon2id$v=19$m=65536,t=3,p=4$ZXB7zbX5xwt27JWvMlRqOA$v8fX8L5GeEV4CCUciLDkYE1NW3tvgDuJpQDIC8RxSx8', 1)
-ON CONFLICT(id) DO UPDATE SET
-    nombre_usuario = excluded.nombre_usuario,
-    hash_clave = CASE
-        WHEN usuarios.nombre_usuario IN ('admin_demo', 'operador_demo')
-            OR usuarios.hash_clave LIKE 'hash_de_prueba_%'
-        THEN excluded.hash_clave
-        ELSE usuarios.hash_clave
-    END;
+    ('operador_1', '$argon2id$v=19$m=65536,t=3,p=4$IWD2YkcXbVVWBcTkdLMJrg$l5pA/6bCLCVYcI3mPzRvaLgcrFiJ1yMTIc3Dvu3H3/Q', 1),
+    ('operador_2', '$argon2id$v=19$m=65536,t=3,p=4$s8iDy8jGpRx0PWvptXiR+A$R/pcvH0JmsXydv168Hh51Ze4pqP+oe4zMmkHC4vZQ1k', 1),
+    ('operador_3', '$argon2id$v=19$m=65536,t=3,p=4$DXL+sZTa628wh7KF/MJvlA$bJn/sC6iKcaat5Ks7a15D5DzRdsrq8Y/ciAOutv43LQ', 1)
+ON CONFLICT(nombre_usuario) DO NOTHING;
 
 -- Tres sedes activas.
 INSERT INTO sedes
@@ -90,70 +92,7 @@ VALUES
     (33, 'EJ-0033', 'Muy bueno', 1, 0, 8, 2, 2)
 ON CONFLICT(id) DO NOTHING;
 
--- Hugo espera el libro 7 cuyo unico ejemplar esta prestado. No tiene solicitud.
-INSERT INTO reservas
-    (id, estado, creado, inicio_disponibilidad, socio_id, libro_id, creador_id, sede_retiro_id)
-VALUES
-    (1, 'ACTIVA', '2026-11-20 11:00:00', NULL, 8, 7, 1, 1)
-ON CONFLICT(id) DO NOTHING;
-
--- Solicitudes directas, sin reserva previa. La 6 conserva la asignacion historica cancelada.
-INSERT INTO solicitudes_prestamo
-    (id, tipo, estado, creada, inicio_disponibilidad, socio_id, libro_id, creador_id, ejemplar_id, reserva_id, origen_id, retiro_id)
-VALUES
-    (1, 'DOMICILIO', 'APROBADA', '2026-11-20 09:00:00', NULL, 1, 1, 1, 1, NULL, 1, 2),
-    (2, 'DOMICILIO', 'APROBADA', '2026-11-20 09:05:00', NULL, 2, 2, 1, 2, NULL, 1, 2),
-    (3, 'DOMICILIO', 'APROBADA', '2026-11-20 09:00:00', NULL, 3, 3, 1, 3, NULL, 1, 3),
-    (4, 'DOMICILIO', 'APROBADA', '2026-11-20 09:00:00', NULL, 4, 4, 1, 4, NULL, 2, 1),
-    (5, 'DOMICILIO', 'LISTA', '2026-11-19 09:00:00', '2026-11-20 10:00:00', 5, 5, 1, 5, NULL, 1, 3),
-    (6, 'DOMICILIO', 'CANCELADA', '2026-11-20 09:00:00', NULL, 6, 6, 1, 6, NULL, 2, 3),
-    (7, 'DOMICILIO', 'ENTREGADA', '2026-11-18 09:00:00', '2026-11-18 09:00:00', 7, 7, 1, 7, NULL, 1, 1)
-ON CONFLICT(id) DO NOTHING;
-
--- Solo la solicitud local 7 fue entregada el 18/11. Vence 14 dias despues. No tiene remito.
-INSERT INTO prestamos
-    (id, vence_fecha, fecha_devolucion, condicion_devolucion, solicitud_id, responsable_entrega_id, responsable_devolucion_id)
-VALUES
-    (1, '2026-12-02', NULL, NULL, 7, 1, NULL)
-ON CONFLICT(id) DO NOTHING;
-
--- Un caso de cada estado admitido por State. Empaquetado es una etapa separada en el codigo actual.
-INSERT INTO remitos
-    (id, numero, origen_id, destino_id, creador_id, estado_actual)
-VALUES
-    (1, 'REM-DEMO-001', 1, 2, 1, 'Creado'),
-    (2, 'REM-DEMO-002', 1, 3, 1, 'Empaquetado'),
-    (3, 'REM-DEMO-003', 2, 1, 2, 'EnTransito'),
-    (4, 'REM-DEMO-004', 1, 3, 1, 'Recibido'),
-    (5, 'REM-DEMO-005', 2, 3, 2, 'Cancelado')
-ON CONFLICT(id) DO NOTHING;
-
--- El remito 1 agrupa dos ejemplares. El detalle cancelado se conserva como historial.
-INSERT INTO detalles_remito
-    (id, remito_id, solicitud_id)
-VALUES
-    (1, 1, 1),
-    (2, 1, 2),
-    (3, 2, 3),
-    (4, 3, 4),
-    (5, 4, 5),
-    (6, 5, 6)
-ON CONFLICT(id) DO NOTHING;
-
--- Un unico estado abierto por remito, coincidente con estado_actual. Historial sin huecos.
-INSERT INTO cambios_estado_remito
-    (id, fecha_hora_inicio, fecha_hora_fin, remito_id, usuario_id, estado)
-VALUES
-    (1, '2026-11-20 09:10:00', NULL, 1, 1, 'Creado'),
-    (2, '2026-11-20 09:10:00', '2026-11-20 09:20:00', 2, 1, 'Creado'),
-    (3, '2026-11-20 09:20:00', NULL, 2, 1, 'Empaquetado'),
-    (4, '2026-11-20 09:10:00', '2026-11-20 09:20:00', 3, 2, 'Creado'),
-    (5, '2026-11-20 09:20:00', '2026-11-20 09:30:00', 3, 2, 'Empaquetado'),
-    (6, '2026-11-20 09:30:00', NULL, 3, 2, 'EnTransito'),
-    (7, '2026-11-19 09:10:00', '2026-11-19 09:20:00', 4, 1, 'Creado'),
-    (8, '2026-11-19 09:20:00', '2026-11-19 09:30:00', 4, 1, 'Empaquetado'),
-    (9, '2026-11-19 09:30:00', '2026-11-20 10:00:00', 4, 1, 'EnTransito'),
-    (10, '2026-11-20 10:00:00', NULL, 4, 2, 'Recibido'),
-    (11, '2026-11-20 09:10:00', '2026-11-20 09:20:00', 5, 2, 'Creado'),
-    (12, '2026-11-20 09:20:00', NULL, 5, 2, 'Cancelado')
-ON CONFLICT(id) DO NOTHING;
+-- Todos los ejemplares quedan disponibles en su sede propietaria.
+UPDATE ejemplares
+SET disponible = 1,
+    sede_actual_id = sede_propietaria_id;

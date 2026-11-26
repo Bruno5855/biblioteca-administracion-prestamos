@@ -7,3 +7,6 @@ data/biblioteca.db
 
 # Clave de firma JWT local
 .jwt_secret
+
+# Credenciales locales del correo
+/.env

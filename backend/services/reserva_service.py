@@ -11,6 +11,7 @@ from ..repositories.reserva_repository import ReservaRepository
 from ..repositories.sede_repository import SedeRepository
 from ..repositories.socio_repository import SocioRepository
 from ..repositories.usuario_repository import UsuarioRepository
+from .correo_service import notificar_por_correo
 from .base_service import BaseService
 from .exceptions import ConflictError
 
@@ -188,8 +189,11 @@ class ReservaService(BaseService[Reserva]):
                 (
                     reserva,
                     reserva.socio.correo,
-                    "La reserva está lista para retirar hasta "
-                    f"{reserva.fecha_limite_retiro.isoformat()}",
+                    "¡Tu libro ya está disponible para retirar!\n\n"
+                    f"Libro: {reserva.libro.titulo}\n"
+                    f"Sede para retirarlo: {reserva.sede_retiro.nombre}\n"
+                    "Retíralo hasta el día "
+                    f"{reserva.fecha_limite_retiro.strftime('%d/%m/%Y')}.",
                 )
             )
             return reserva
@@ -371,7 +375,7 @@ class ReservaService(BaseService[Reserva]):
         pendientes = self._notificaciones_pendientes
         self._notificaciones_pendientes = []
         for reserva, correo, evento in pendientes:
-            reserva.notificar(correo, evento)
+            notificar_por_correo(reserva, correo, evento)
 
 
 def build_reserva_service(session: Session) -> ReservaService:

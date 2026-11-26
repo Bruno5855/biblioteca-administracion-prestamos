@@ -885,12 +885,6 @@ tr.row-warning td {
   animation: login-spin 1s linear infinite;
 }
 
-.topbar-operator {
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
 @keyframes login-spin {
   to { transform: rotate(360deg); }
 }

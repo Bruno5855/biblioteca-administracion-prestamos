@@ -36,6 +36,15 @@ async function request(endpoint, options = {}) {
     try {
       const errBody = await response.json();
       detail = errBody.detail || errBody.message || detail;
+      if (Array.isArray(detail)) {
+        detail = detail
+          .map((item) =>
+            item && typeof item.msg === 'string'
+              ? item.msg
+              : String(item)
+          )
+          .join('; ');
+      }
     } catch {
       // ignore json parse error
     }
