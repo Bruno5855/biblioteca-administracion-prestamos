@@ -1,5 +1,119 @@
 
-.venv/
-node_modules/
-*.db
+# ==========================================
+# PYTHON
+# ==========================================
+
 __pycache__/
+*.py[cod]
+*$py.class
+
+# Entornos virtuales
+.venv/
+venv/
+env/
+ENV/
+
+# Distribuciones y paquetes
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Testing y cobertura
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+
+# ==========================================
+# VARIABLES DE ENTORNO Y SEGURIDAD
+# ==========================================
+
+.env
+.env.*
+*.local
+
+# Permitir plantillas de configuración
+!.env.example
+
+# Clave privada de firma JWT
+.jwt_secret
+
+
+# ==========================================
+# BASE DE DATOS SQLITE
+# ==========================================
+
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+
+
+# ==========================================
+# NODE.JS / REACT / VITE
+# ==========================================
+
+node_modules/
+dist/
+dist-ssr/
+.vite/
+.npm/
+coverage/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+
+# ==========================================
+# EDITORES E IDE
+# ==========================================
+
+.vscode/
+!.vscode/
+.vscode/*
+!.vscode/extensions.json
+
+.idea/
+*.iml
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+
+# ==========================================
+# SISTEMA OPERATIVO
+# ==========================================
+
+.DS_Store
+Thumbs.db
+desktop.ini
+
+
+# ==========================================
+# ARCHIVOS TEMPORALES
+# ==========================================
+
+*.tmp
+*.bak
+*.swp
+*.swo
